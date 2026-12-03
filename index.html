@@ -49,6 +49,8 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 .sum .k{white-space:nowrap}
 .cur{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:3px solid var(--acc);padding:12px 14px 14px;box-shadow:0 6px 14px #1f2a2a14}
 .cur[hidden]{display:none}
+.cur .rest{margin:-12px -14px 10px;padding:9px 14px;background:var(--acc2);color:var(--accd);font-size:14px;font-weight:600}
+.cur .rest b{font-size:19px;margin-right:4px}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:21px;font-weight:700;line-height:1.2;margin-top:2px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
@@ -346,8 +348,13 @@ function plan(){
  const begin=t;
  for(const i of S.seq){const s=S.stops[i];if(s.lat==null)continue;n++;out.pos[i]=n;if(s.done)continue;
   const l=leg(prev,i);t+=l.dur/60;out.km+=l.dist;out.eta[i]=t;t+=svc;prev=i}
+ out.lastEnd=t;
  if(S.set.endMode!=='last'&&posOf('E')){const l=leg(prev,'E');t+=l.dur/60;out.km+=l.dist}
- out.end=t;out.dur=(t-begin)*60;return out;
+ out.end=t;
+ const now=nowMin(),ci=S.seq.find(i=>!S.stops[i].done&&S.stops[i].lat!=null);
+ const late=ci!=null&&out.eta[ci]!=null?Math.max(0,now-out.eta[ci]):0;
+ if(late){for(const k in out.eta)out.eta[k]+=late;out.end+=late;out.lastEnd+=late}
+ out.rest=Math.max(0,out.lastEnd-Math.max(now,begin))*60;out.dur=(out.end-begin)*60;return out;
 }
 function drawMarkers(){
  if(!hasL)return;mLayer.clearLayers();markers=[];
@@ -384,7 +391,7 @@ function render(){
  const next=S.seq.map(i=>S.stops[i]).find(s=>!s.done&&s.lat!=null);
  $('#sum').innerHTML=n?`<div class="k"><b>${open.length}</b><small>offen von ${n}</small></div>
   <div class="k"><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b><small>${P.fromDone?'Reststrecke':'Strecke'}</small></div>
-  <div class="k"><b>${fmtD(P.dur)}</b><small>${P.fromDone?'Restdauer':'Dauer'}</small></div>
+  <div class="k"><b>${fmtD(P.rest)}</b><small>Restzeit</small></div>
   <div class="k"><b>${fmtT(P.end)}</b><small>Ende ca.</small></div>
 `
   :'<div class="k"><b>Noch keine Tour</b><small>CSV aus dem Portal laden, dann optimieren</small></div>';
@@ -425,7 +432,7 @@ function renderCur(P){
  const undo=S.last!=null&&S.stops[S.last]&&S.stops[S.last].done?`<button class="btn sm" data-c="undo">Rückgängig: ${esc(S.stops[S.last].name||S.stops[S.last].street)}</button>`:'';
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt</div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
- el.innerHTML=`<div class="lbl">Stopp ${P.pos[i]} von ${total}${eta}</div>
+ el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total}${eta}</div>
   <div class="big">${esc(s.name||'Stopp '+s.id)}</div><div class="ad">${esc(addr(s))}</div>
   ${s.note?`<div class="note">${esc(s.note)}</div>`:''}${s.geo==='approx'?'<div class="warn">Position ungenau – Pin prüfen</div>':''}
   <div class="row"><a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>
