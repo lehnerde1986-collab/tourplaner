@@ -47,10 +47,12 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 .btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .btn svg{width:18px;height:18px;flex:none}
 .side{overflow-y:auto;-webkit-overflow-scrolling:touch}
-.sum{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;padding:12px 14px;background:var(--acc2);border-bottom:1px solid var(--line)}
-.sum b{font-size:18px}
-.sum small{color:var(--mute);display:block;font-size:13px;line-height:1.1}
-.sum .k{white-space:nowrap}
+.hs{flex:1;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;justify-content:flex-start}
+.hs b{font-size:16px;line-height:1.15;font-variant-numeric:tabular-nums}
+.hs small{color:var(--mute);display:block;font-size:11px;line-height:1.1}
+.hs .k{white-space:nowrap}
+body.tour header h1{display:none}
+@media(min-width:700px){body.tour header h1{display:block}}
 .cur{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:3px solid var(--acc);padding:12px 14px 14px;box-shadow:0 6px 14px #1f2a2a14}
 .cur[hidden]{display:none}
 .cur .rest{margin:-12px -14px 10px;padding:9px 14px;background:var(--acc2);color:var(--accd);font-size:14px;font-weight:600}
@@ -122,7 +124,7 @@ ol{list-style:none;margin:0;padding:0}
 </head>
 <body>
 <div class="app">
- <header><img class="logo" src="logo-128.png" alt="Morgaweckle" width="38" height="38"><h1>Tour<i>planer</i></h1><div class="tn" id="tn">Keine Tour geladen</div>
+ <header><img class="logo" src="logo-128.png" alt="Morgaweckle" width="38" height="38"><h1>Tour<i>planer</i></h1><div class="hs" id="sum"></div>
   <button class="btn sm" id="bMenu" aria-label="Menü">Mehr</button></header>
  <div class="mapwrap">
   <div id="map"></div>
@@ -143,7 +145,6 @@ ol{list-style:none;margin:0;padding:0}
  </div>
  <div class="side" id="side">
   <div class="cur" id="cur" hidden></div>
-  <div class="sum" id="sum"></div>
   <details class="set" id="set"><summary>Start, Ziel und Zeiten</summary>
    <div class="form">
     <label>Startadresse (Abholung)<input id="fStart" autocomplete="off"></label>
@@ -524,16 +525,16 @@ function stopRow(i,P){
    ${s.g?'<button class="btn sm" data-a="ungroup">Aus Gruppe nehmen</button>':''}</div>`:''}</li>`;
 }
 function render(){
- $('#tn').textContent=S.name||'Keine Tour geladen';
+ document.body.classList.toggle('tour',S.stops.length>0);
  const P=plan(),n=S.stops.length,open=S.stops.filter(s=>!s.done&&s.lat!=null);
  const next=S.seq.map(i=>S.stops[i]).find(s=>!s.done&&s.lat!=null);
- $('#sum').innerHTML=n?`<div class="k"><b>${open.length}</b><small>offen von ${n}</small></div>
-  <div class="k"><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b><small>${P.fromDone?'Reststrecke':'Strecke'}</small></div>
+ $('#sum').innerHTML=n?`<div class="k"><b>${open.length}</b><small>offen/${n}</small></div>
+  <div class="k"><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b><small>${P.fromDone?'Rest-km':'Strecke'}</small></div>
   <div class="k"><b>${fmtD(P.rest)}</b><small>Restzeit</small></div>
   <div class="k"><b>${fmtT(P.end)}</b><small>Ende ca.</small></div>
-  ${(()=>{const all=S.stops.flatMap(s=>s.eggs||[]);return all.length?`<div class="k"><b>🥚 ${eggTxt(all).join(' · ')}</b><small>Eier gesamt</small></div>`:''})()}
+  ${(()=>{const all=S.stops.flatMap(s=>s.eggs||[]);return all.length?`<div class="k"><b>🥚 ${eggTxt(all).join(' · ')}</b><small>Eier</small></div>`:''})()}
 `
-  :'<div class="k"><b>Noch keine Tour</b><small>CSV aus dem Portal laden, dann optimieren</small></div>';
+  :'';
  if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>CSV laden</b>Die Datei braucht pro Zeile mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers();return}
  const routed=S.seq.filter(i=>S.stops[i].lat!=null),nop=S.seq.filter(i=>S.stops[i].lat==null);
  let h=`<li class="st fix"><div class="num">S</div><div><div class="tl"><span class="nm">Start${P.live?' (jetzt)':''}</span><span class="eta">${fmtT(P.start)}</span></div><div class="ad">${esc(S.set.start)}</div></div></li>`;
