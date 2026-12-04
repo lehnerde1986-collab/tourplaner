@@ -20,13 +20,16 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
-.app{display:grid;grid-template-rows:auto 32vh auto 1fr;height:100%}
+.app{display:grid;grid-template-rows:auto var(--mh,32vh) auto auto minmax(0,1fr);height:100%;height:100dvh}
+.grip{height:24px;display:grid;place-items:center;background:var(--card);border-bottom:1px solid var(--line);touch-action:none;cursor:row-resize;user-select:none;-webkit-user-select:none}
+.grip i{display:block;width:54px;height:5px;border-radius:3px;background:#b9c4c2}
+.grip.drag i,.grip:hover i{background:var(--acc)}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
 header .logo{width:38px;height:38px;flex:none;border-radius:50%}
 header h1{font-size:19px;margin:0;font-weight:700;white-space:nowrap}
 header h1 i{font-style:normal;color:var(--acc)}
 header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mapwrap{position:relative}
+.mapwrap{position:relative;overflow:hidden}
 #map{position:absolute;inset:0;background:#dfe3e6}
 #lasso{position:absolute;inset:0;z-index:600;touch-action:none;display:none;cursor:crosshair}
 #lasso.on{display:block}
@@ -109,7 +112,7 @@ ol{list-style:none;margin:0;padding:0}
 .btn.pri:hover{background:var(--accd)}
 @media (min-width:900px){
  .app{grid-template-columns:420px minmax(0,1fr);grid-template-rows:auto auto 1fr}
- header{grid-column:1/-1}.mapwrap{grid-column:2;grid-row:2/4}.tools{grid-column:1;grid-row:2}.side{grid-column:1;grid-row:3}
+ header{grid-column:1/-1}.grip{display:none}.mapwrap{grid-column:2;grid-row:2/4}.tools{grid-column:1;grid-row:2}.side{grid-column:1;grid-row:3}
 }
 </style>
 </head>
@@ -127,6 +130,7 @@ ol{list-style:none;margin:0;padding:0}
   <div class="bar" id="mbar" hidden><span>Tour</span>
    <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
  </div>
+ <div class="grip" id="grip" role="separator" aria-label="Kartengröße ändern" aria-orientation="horizontal"><i></i></div>
  <div class="tools">
   <label class="btn pri" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>CSV laden</label>
   <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
@@ -243,6 +247,7 @@ function leafletAdapter(){
   pan(a,b){map.panTo([a,b])},view(a,b,z){map.setView([a,b],z)},
   px(a,b){const p=map.latLngToContainerPoint([a,b]);return{x:p.x,y:p.y}},
   onClick(cb){map.on('click',e=>cb(e.latlng.lat,e.latlng.lng))},
+  resize(){map.invalidateSize()},
   me(a,b){if(me)me.setLatLng([a,b]);else me=L.circleMarker([a,b],{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map)}};
 }
 function googleAdapter(){
@@ -262,6 +267,7 @@ function googleAdapter(){
   pan(a,b){map.panTo({lat:a,lng:b})},view(a,b,z){map.setCenter({lat:a,lng:b});map.setZoom(z)},
   px(a,b){const pr=ov.getProjection();if(!pr)return{x:-1e5,y:-1e5};const p=pr.fromLatLngToContainerPixel(new g.LatLng(a,b));return{x:p.x,y:p.y}},
   onClick(cb){map.addListener('click',e=>cb(e.latLng.lat(),e.latLng.lng()))},
+  resize(){},
   me(a,b){if(me){me.position={lat:a,lng:b};return}const d=document.createElement('div');d.className='medot';
    me=new g.marker.AdvancedMarkerElement({map,position:{lat:a,lng:b},content:d,zIndex:9999})}};
 }
@@ -602,6 +608,19 @@ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
  }catch(err){toast('Datei konnte nicht gelesen werden')}};
 $('#bOpt').onclick=optimize;
+/* Karte größer/kleiner ziehen */
+{const app=document.querySelector('.app'),gr=$('#grip'),mw=document.querySelector('.mapwrap');
+ const clampH=v=>Math.max(90,Math.min(window.innerHeight-230,v));
+ const setH=v=>{app.style.setProperty('--mh',clampH(v)+'px');if(M&&M.resize)M.resize()};
+ try{const v=+localStorage.getItem('tourplaner.mh');if(v)setH(v)}catch(e){}
+ let y0=0,h0=0,dn=false,moved=false;
+ gr.addEventListener('pointerdown',e=>{dn=true;moved=false;y0=e.clientY;h0=mw.getBoundingClientRect().height;gr.setPointerCapture(e.pointerId);gr.classList.add('drag');e.preventDefault()});
+ gr.addEventListener('pointermove',e=>{if(!dn)return;if(Math.abs(e.clientY-y0)>3)moved=true;setH(h0+e.clientY-y0)});
+ const up=()=>{if(!dn)return;dn=false;gr.classList.remove('drag');
+  if(!moved){const cur=mw.getBoundingClientRect().height,big=window.innerHeight*.55;setH(cur<big-20?big:window.innerHeight*.22)}
+  try{localStorage.setItem('tourplaner.mh',Math.round(mw.getBoundingClientRect().height))}catch(e){}if(M&&M.resize)M.resize()};
+ gr.addEventListener('pointerup',up);gr.addEventListener('pointercancel',up);
+ window.addEventListener('resize',()=>{const v=mw.getBoundingClientRect().height;if(v>window.innerHeight-230)setH(v)});}
 $('#bKey').onclick=()=>{const v=$('#fKey').value.trim();try{if(v)localStorage.setItem(GKK,v);else localStorage.removeItem(GKK);localStorage.removeItem(GFK)}catch(e){}location.reload()};
 $('#bRegeo').onclick=()=>{S.stops.forEach(s=>{if(s.geo!=='manual'){s.geo='todo';s.lat=null;s.lng=null}});S.set.startPos=null;S.set.endPos=null;S.mat=null;save();$('#mbar').hidden=true;render();geocodeAll()};
 let meW=null,meP=null;
