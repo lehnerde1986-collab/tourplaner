@@ -571,8 +571,8 @@ function renderCur(P){
  if(!total){el.innerHTML=`<div class="lbl">${S.stops.length} Stopps geladen</div><div class="big">${busy?'Adressen werden gesucht …':'Noch keine Adresse auf der Karte'}</div>`;return}
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt</div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
- el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total}${eta}</div>
-  <div class="big"><span class="tuete">Tüte ${s.nr}</span>${esc(s.name||s.street||'Stopp')}${eggInline(s.eggs)}</div>
+ el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total} · Listen-Nr. ${s.nr}${eta}</div>
+  <div class="big"><span class="tuete">Tüte ${P.pos[i]}</span>${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}</div>
   ${addrNote(s)}${s.geo==='approx'?'<div class="warn">Position ungenau – Pin prüfen</div>':''}
   <div class="row"><a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>
   <button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button></div>
@@ -583,8 +583,8 @@ $('#cur').addEventListener('click',e=>{
  if(c==='done'){const i=curIdx();if(i==null)return;const s=S.stops[i];s.done=true;s.doneAt=nowMin();S.last=i;save();render();lineSoon();
   const n=curIdx();
   if(n!=null){const ns=S.stops[n];if(M)M.pan(ns.lat,ns.lng);
-   if(S.set.autoNav===true){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast(`(${s.nr}) geliefert – weiter zu ${ns.name||ns.street} (${ns.nr})`)}
-   else toast(`${s.name||s.street} geliefert`)}
+   if(S.set.autoNav===true){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
+   else toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
   else toast('Letzter Stopp geliefert – Tour erledigt');
  }
  else if(c==='skip'){const i=curIdx();if(i==null)return;const p=S.seq.indexOf(i);S.seq.splice(p,1);
@@ -667,7 +667,7 @@ $('#bMenu').onclick=()=>{$('#mbar').hidden=!$('#mbar').hidden};
 $('#mok').onclick=()=>{$('#mbar').hidden=true};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const lines=['Reihenfolge;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.note].map(q).join(';')})];
+ const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.note].map(q).join(';')})];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=(S.name||'Tour')+' Reihenfolge.csv';a.click();
 };
 let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);save();selIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
