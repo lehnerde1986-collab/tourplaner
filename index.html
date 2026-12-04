@@ -354,12 +354,28 @@ function leg(a,b){
   if(ia>=0&&ib>=0&&M.dur[ia]&&M.dur[ia][ib]!=null)return{dist:M.dist[ia][ib],dur:M.dur[ia][ib]}}
  const pa=posOf(a),pb=posOf(b);return pa&&pb?est(pa,pb):{dist:0,dur:0};
 }
+const OSRM=['https://router.project-osrm.org','https://routing.openstreetmap.de/routed-car'];let osrmI=0,routeErr='';
+async function osrm(path){
+ let last='';
+ for(let k=0;k<OSRM.length;k++){const n=(osrmI+k)%OSRM.length;
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+   const r=await fetch(OSRM[n]+path,{signal:c.signal});clearTimeout(t);
+   let j=null;try{j=await r.json()}catch(e){}
+   if(j&&j.code==='Ok'){osrmI=n;routeErr='';return j}
+   last=r.status===429?'zu viele Anfragen':(j&&(j.message||j.code))||('Fehler '+r.status);
+  }catch(e){last=e.name==='AbortError'?'Zeitüberschreitung':'keine Verbindung'}}
+ routeErr=last;throw new Error(last);
+}
+const cstr=pts=>pts.map(p=>p.lng.toFixed(6)+','+p.lat.toFixed(6)).join(';');
 async function matrix(keys){
  const pts=keys.map(posOf);
  if(pts.length<=100){
-  try{const r=await fetch(`https://router.project-osrm.org/table/v1/driving/${pts.map(p=>p.lng.toFixed(6)+','+p.lat.toFixed(6)).join(';')}?annotations=duration,distance`);
-   const j=await r.json();if(j.code==='Ok')return{keys:keys.map(String),dur:j.durations,dist:j.distances,src:'osrm'}}catch(e){}
- }
+  try{const j=await osrm(`/table/v1/driving/${cstr(pts)}?annotations=duration,distance`);
+   const dur=j.durations,dist=j.distances||[];
+   pts.forEach((a,i)=>pts.forEach((b,k)=>{if(dur[i][k]==null||(dist[i]&&dist[i][k]==null)){const e=est(a,b);dur[i][k]=e.dur;if(dist[i])dist[i][k]=e.dist}}));
+   if(!j.distances)pts.forEach((a,i)=>{dist[i]=pts.map(b=>est(a,b).dist)});
+   return{keys:keys.map(String),dur,dist,src:'osrm'}}catch(e){}
+ }else routeErr='mehr als 100 Stopps';
  const dur=[],dist=[];pts.forEach((a,i)=>{dur[i]=[];dist[i]=[];pts.forEach((b,k)=>{const e=i===k?{dist:0,dur:0}:est(a,b);dur[i][k]=e.dur;dist[i][k]=e.dist})});
  return{keys:keys.map(String),dur,dist,src:'luft'};
 }
@@ -399,7 +415,7 @@ async function optimize(){
   const sq=solve(S.mat.dur,act.length,k=>S.stops[act[k-1]].g||1e9,end);
   S.seq=[...done,...sq.map(k=>act[k-1]),...nop];
   save();render();await drawLine();fit();
-  toast(S.mat.src==='osrm'?'Route optimiert':'Route optimiert (offline, Luftlinien-Schätzung)');
+  toast(S.mat.src==='osrm'?'Route optimiert – Reihenfolge neu sortiert':`Fahrzeiten-Dienst nicht erreichbar (${routeErr||'unbekannt'}) – Reihenfolge nach Luftlinie geschätzt`);
  }finally{busy=false;prog(false)}
 }
 
@@ -413,8 +429,7 @@ async function drawLine(){
  let coords=[];
  try{for(let i=0;i<ok.length-1;i+=49){
    const ch=ok.slice(i,i+50);
-   const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${ch.map(p=>p.lng.toFixed(6)+','+p.lat.toFixed(6)).join(';')}?overview=full&geometries=geojson`);
-   const j=await r.json();if(j.code!=='Ok')throw 0;coords.push(...j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]))}
+   const j=await osrm(`/route/v1/driving/${cstr(ch)}?overview=full&geometries=geojson`);coords.push(...j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]))}
  }catch(err){coords=ok.map(p=>[p.lat,p.lng])}
  M.line(coords);
 }
