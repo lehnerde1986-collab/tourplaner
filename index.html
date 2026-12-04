@@ -67,6 +67,8 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 .locbtn{position:absolute;left:10px;bottom:22px;z-index:650;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#1a73e8;box-shadow:0 2px 8px #0004;display:grid;place-items:center;cursor:pointer}
 .locbtn svg{width:22px;height:22px}.locbtn.on{background:#1a73e8;color:#fff}
 .medot{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 7px #1a73e833;transform:translateY(50%)}
+.fixb{display:block;width:100%;text-align:left;margin-top:6px;padding:9px 10px;border-radius:8px;border:1.5px dashed #e0a21b;background:#fff8e6;color:#8a5a00;font-weight:600;font-size:14px;cursor:pointer}
+.fixb.bad{border-color:#e03131;background:#fff0f0;color:#b02525}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:21px;font-weight:700;line-height:1.2;margin-top:2px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
@@ -507,7 +509,7 @@ function drawMarkers(){
 function fit(){if(!M)return;const b=[];if(S.set.startPos)b.push([S.set.startPos.lat,S.set.startPos.lng]);S.stops.forEach(s=>{if(s.lat!=null)b.push([s.lat,s.lng])});M.fit(b)}
 function stopRow(i,P){
  const s=S.stops[i],c=gcol(s.g),open=selIdx===i;
- const warn=s.geo==='fail'?'<div class="warn bad">Adresse nicht gefunden – Position von Hand setzen</div>':s.geo==='approx'?'<div class="warn">Position ungenau – Pin prüfen oder verschieben</div>':'';
+ const warn=s.geo==='fail'?'<button class="fixb bad" data-a="place">Adresse nicht gefunden – hier tippen, dann auf die Karte</button>':s.geo==='approx'?'<button class="fixb" data-a="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':'';
  const eta=P.eta[i]!=null?fmtT(P.eta[i]):s.done?'erledigt'+(s.doneAt!=null?' '+fmtT(s.doneAt):''):'';
  return `<li class="st ${s.done?'done':''} ${open?'sel':''}" data-i="${i}">
   <div class="num" style="--c:${c}">${s.lat==null?'!':esc(P.pos[i]??'')}</div>
@@ -573,7 +575,7 @@ function renderCur(P){
  const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
  el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total} · Listen-Nr. ${s.nr}${eta}</div>
   <div class="big"><span class="tuete">Tüte ${P.pos[i]}</span>${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}</div>
-  ${addrNote(s)}${s.geo==='approx'?'<div class="warn">Position ungenau – Pin prüfen</div>':''}
+  ${addrNote(s)}${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row"><a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>
   <button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button></div>
   <div class="sub"><button class="btn sm" data-c="skip">Überspringen</button>${undo}</div>`;
@@ -587,6 +589,7 @@ $('#cur').addEventListener('click',e=>{
    else toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
   else toast('Letzter Stopp geliefert – Tour erledigt');
  }
+ else if(c==='place'){const i=curIdx();if(i!=null)startPlace(i)}
  else if(c==='skip'){const i=curIdx();if(i==null)return;const p=S.seq.indexOf(i);S.seq.splice(p,1);
   let at=S.seq.length;while(at>0&&S.stops[S.seq[at-1]].lat==null)at--;S.seq.splice(at,0,i);save();render();lineSoon();toast('Stopp ans Ende verschoben')}
  else if(c==='undo'){const s=S.stops[S.last];if(s){s.done=false;delete s.doneAt}S.last=null;save();render();lineSoon();toast('Rückgängig gemacht')}
@@ -595,8 +598,8 @@ $('#fAuto').onchange=e=>{S.set.autoNav=e.target.checked;save()};
 
 /* ---------- Position von Hand ---------- */
 let placing=null;
-function startPlace(i){if(!hasL)return;placing=i;$('#ptxt').textContent=`Tippe auf die Karte, wo „${S.stops[i].name||S.stops[i].street}“ liegt.`;$('#pbar').hidden=false;
- if(S.stops[i].lat==null&&S.set.startPos)M.view(S.set.startPos.lat,S.set.startPos.lng,12)}
+function startPlace(i){if(!hasL)return;placing=i;document.querySelector('.mapwrap').scrollIntoView({block:'nearest'});$('#ptxt').textContent=`Tippe auf die Karte, wo „${S.stops[i].name||S.stops[i].street}“ liegt.`;$('#pbar').hidden=false;
+ if(S.stops[i].lat!=null)M.view(S.stops[i].lat,S.stops[i].lng,16);else if(S.set.startPos)M.view(S.set.startPos.lat,S.set.startPos.lng,12)}
 function mapClick(a,b){if(placing==null)return;const s=S.stops[placing];s.lat=a;s.lng=b;s.geo='manual';pinFix(s);
  if(!S.seq.includes(placing))S.seq.push(placing);placing=null;$('#pbar').hidden=true;save();render();lineSoon();toast('Position gemerkt – gilt ab jetzt bei jeder Tour')}
 $('#pcan').onclick=()=>{placing=null;$('#pbar').hidden=true};
