@@ -58,7 +58,9 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 .lnr{color:var(--acc);font-weight:700;white-space:nowrap}
 .tuete{display:inline-block;background:var(--accd);color:#fff;font-size:15px;padding:2px 9px;border-radius:7px;margin-right:8px;vertical-align:3px;white-space:nowrap}
 .eggs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.egg{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:15px;padding:3px 10px 3px 7px;border-radius:999px;background:#fdf1c7;color:#6b4a10;border:1.5px solid #e6c463;white-space:nowrap}
+.nm .egg,.big .egg{margin-left:8px;vertical-align:2px}
+.note b{display:block;font-weight:700;margin-top:2px}
+.egg{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:14px;padding:1px 9px 1px 6px;border-radius:999px;background:#fdf1c7;color:#6b4a10;border:1.5px solid #e6c463;white-space:nowrap}
 .egg.e10{background:#f3d27a;border-color:#c99a2e;color:#4d3407}
 .egg i{font-style:normal;font-size:17px;line-height:1}
 .cur .egg{font-size:17px;padding:5px 13px 5px 9px}.cur .egg i{font-size:20px}
@@ -202,6 +204,9 @@ function eggParse(t){
   .replace(/\beier\b\s*:?/gi,'').replace(/^[\s,;:·+&-]+|[\s,;:·+&-]+$/g,'').replace(/\s{2,}/g,' ');
  return{eggs,rest:eggs.length?rest:t};
 }
+function eggInline(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);
+ return Object.keys(c).sort((a,b)=>a-b).map(n=>`<span class="egg ${+n>=10?'e10':''}"><i>🥚</i>${c[n]>1?c[n]+'× ':''}${+n}er</span>`).join('')}
+function addrNote(s){return `<div class="note">${esc(addr(s))}${s.note?`<b>${esc(s.note)}</b>`:''}</div>`}
 function eggHtml(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);const k=Object.keys(c).sort((a,b)=>a-b);
  return k.length?'<div class="eggs">'+k.map(n=>`<span class="egg ${+n>=10?'e10':''}"><i>🥚</i>${c[n]>1?c[n]+'× ':''}${+n}er</span>`).join('')+'</div>':''}
 function eggTxt(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);return Object.keys(c).sort((a,b)=>a-b).map(n=>(c[n]>1?c[n]+'× ':'')+n+'er')}
@@ -209,14 +214,18 @@ function detectCols(rows){
  const sample=rows.slice(0,60),nc=Math.max(...sample.map(r=>r.length));
  const frac=(i,re)=>{let n=0,t=0;for(const r of sample){const v=(r[i]||'').trim();if(!v)continue;t++;if(re.test(v))n++}return t?n/sample.length:0};
  const ZIP=/^\d{5}$/,STR=/[A-Za-zÄÖÜäöüß].*\d|\d.*[A-Za-zÄÖÜäöüß]{3}/,NUM=/^\d{1,4}\s*[a-zA-Z]?(\s*[\/-]\s*\d+[a-zA-Z]?)?$/,ID=/^\d{1,5}$/,TXT=/[A-Za-zÄÖÜäöüß]{2}/;
- let zip=-1,zb=0;for(let i=0;i<nc;i++){const v=frac(i,ZIP);if(v>zb+0.01){zb=v;zip=i}}
+ const zscore=i=>{const z=frac(i,ZIP);if(z<0.3)return -9;let s=z;
+  if(i+1<nc&&frac(i+1,TXT)>=0.4)s+=0.7;
+  if(i>0&&(frac(i-1,STR)>=0.4||frac(i-1,NUM)>=0.4))s+=0.7;
+  if(i===0)s-=1;return s};
+ let zip=-1,zb=-9;for(let i=0;i<nc;i++){const v=zscore(i);if(v>zb+0.01){zb=v;zip=i}}
  if(zip<0||zb<0.3)return{id:0,name:1,street:2,zip:3,city:4,num:-1,note:-1,x:[5,6,7]};
  let street=-1,num=-1;
  for(let i=zip-1;i>=0;i--){if(frac(i,STR)>=0.4){street=i;break}
   if(i>0&&frac(i,NUM)>=0.4&&frac(i-1,TXT)>=0.4){street=i-1;num=i;break}}
  if(street<0)street=Math.max(0,zip-1);
  const city=zip+1<nc&&frac(zip+1,TXT)>=0.3?zip+1:-1;
- const id=frac(0,ID)>=0.6&&street>0?0:-1;
+ const id=frac(0,/^\d{1,10}$/)>=0.6&&street>0?0:-1;
  const nameCols=[];for(let i=id+1;i<street;i++)nameCols.push(i);
  const x=[];for(let i=(city>=0?city:zip)+1;i<nc;i++)x.push(i);
  return{id,name:nameCols,street,num,zip,city,note:-1,x};
@@ -497,8 +506,8 @@ function stopRow(i,P){
  const eta=P.eta[i]!=null?fmtT(P.eta[i]):s.done?'erledigt'+(s.doneAt!=null?' '+fmtT(s.doneAt):''):'';
  return `<li class="st ${s.done?'done':''} ${open?'sel':''}" data-i="${i}">
   <div class="num" style="--c:${c}">${s.lat==null?'!':esc(P.pos[i]??'')}</div>
-  <div><div class="tl"><span class="nm">${esc(s.name||'Stopp')} <span class="lnr">(${s.nr})</span>${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
-  <div class="ad">${esc(addr(s))}</div>${eggHtml(s.eggs)}${s.note?`<div class="note">${esc(s.note)}</div>`:''}${warn}</div>
+  <div><div class="tl"><span class="nm">${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
+  ${addrNote(s)}${warn}</div>
   ${open?`<div class="acts">
    ${s.lat!=null?`<a class="btn sm pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:''}
    <button class="btn sm" data-a="done">${s.done?'Wieder offen':'Erledigt'}</button>
@@ -556,8 +565,8 @@ function renderCur(P){
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt</div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
  el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total}${eta}</div>
-  <div class="big"><span class="tuete">Tüte ${s.nr}</span>${esc(s.name||'Stopp')}</div><div class="ad">${esc(addr(s))}</div>${eggHtml(s.eggs)}
-  ${s.note?`<div class="note">${esc(s.note)}</div>`:''}${s.geo==='approx'?'<div class="warn">Position ungenau – Pin prüfen</div>':''}
+  <div class="big"><span class="tuete">Tüte ${s.nr}</span>${esc(s.name||s.street||'Stopp')}${eggInline(s.eggs)}</div>
+  ${addrNote(s)}${s.geo==='approx'?'<div class="warn">Position ungenau – Pin prüfen</div>':''}
   <div class="row"><a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>
   <button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button></div>
   <div class="sub"><button class="btn sm" data-c="skip">Überspringen</button>${undo}</div>`;
