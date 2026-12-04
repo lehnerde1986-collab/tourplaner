@@ -180,6 +180,10 @@ if(S.set.v!==2){S.set.time='';S.set.svc=0.5;S.set.v=2}
 let GC={};try{GC=JSON.parse(localStorage.getItem(GKEY)||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const saveGC=()=>{try{localStorage.setItem(GKEY,JSON.stringify(GC))}catch(e){}};
+let FX={};try{FX=JSON.parse(localStorage.getItem('tourplaner.fix')||'{}')}catch(e){}
+const saveFX=()=>{try{localStorage.setItem('tourplaner.fix',JSON.stringify(FX))}catch(e){}};
+const akey=(st,zip,city)=>[st,zip,city].map(v=>String(v||'').toLowerCase().replace(/stra(ß|ss)e\b/g,'str').replace(/[\s.,-]+/g,'')).join('|');
+function pinFix(s){FX[akey(s.street,s.zip,s.city)]={lat:s.lat,lng:s.lng};saveFX()}
 let selIdx=null,busy=false,toastT;
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2800)}
 
@@ -330,6 +334,7 @@ async function gGeo(req){
   return{lat:x.geometry.location.lat(),lng:x.geometry.location.lng(),q:nr&&(t==='ROOFTOP'||t==='RANGE_INTERPOLATED')?'ok':'approx'}}catch(e){return null}
 }
 async function geocode(street,zip,city){
+ {const fx=FX[akey(street,zip,city)];if(fx)return{lat:fx.lat,lng:fx.lng,q:'manual'}}
  const full=[street,[zip,city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
  const k=full.toLowerCase();
  if(isG()){if(GC['g|'+k])return GC['g|'+k];await sleep(60);
@@ -496,7 +501,7 @@ function drawMarkers(){
  S.stops.forEach((s,i)=>{if(s.lat==null)return;
   L2.push({lat:s.lat,lng:s.lng,label:P.pos[i]||'?',color:gcol(s.g),cls:[s.done?'done':'',s.geo==='approx'?'approx':'',selIdx===i?'sel':''].join(' '),
    title:(s.name||'')+' ('+s.nr+')',z:selIdx===i?900:0,onClick:()=>select(i,true),
-   onDrag:(a,b)=>{s.lat=a;s.lng=b;s.geo='manual';save();render();lineSoon();toast('Position übernommen – neu optimieren für genaue Zeiten')}})});
+   onDrag:(a,b)=>{s.lat=a;s.lng=b;s.geo='manual';pinFix(s);save();render();lineSoon();toast('Position gemerkt – gilt ab jetzt bei jeder Tour')}})});
  M.markers(L2);
 }
 function fit(){if(!M)return;const b=[];if(S.set.startPos)b.push([S.set.startPos.lat,S.set.startPos.lng]);S.stops.forEach(s=>{if(s.lat!=null)b.push([s.lat,s.lng])});M.fit(b)}
@@ -513,6 +518,7 @@ function stopRow(i,P){
    <button class="btn sm" data-a="done">${s.done?'Wieder offen':'Erledigt'}</button>
    <button class="btn sm" data-a="up">Früher</button><button class="btn sm" data-a="down">Später</button>
    <button class="btn sm" data-a="place">Position setzen</button>
+   ${FX[akey(s.street,s.zip,s.city)]?'<button class="btn sm" data-a="unfix">Gemerkte Position löschen</button>':''}
    ${s.g?'<button class="btn sm" data-a="ungroup">Aus Gruppe nehmen</button>':''}</div>`:''}</li>`;
 }
 function render(){
@@ -549,6 +555,7 @@ $('#list').addEventListener('click',e=>{
  else if(act==='down'&&p<S.seq.length-1){[S.seq[p+1],S.seq[p]]=[S.seq[p],S.seq[p+1]];lineSoon()}
  else if(act==='ungroup'){s.g=0}
  else if(act==='place'){startPlace(i);return}
+ else if(act==='unfix'){delete FX[akey(s.street,s.zip,s.city)];saveFX();s.geo='todo';s.lat=null;s.lng=null;save();render();geocodeAll();toast('Gemerkte Position gelöscht – suche neu');return}
  if(act==='done')lineSoon();
  save();render();
 });
@@ -590,8 +597,8 @@ $('#fAuto').onchange=e=>{S.set.autoNav=e.target.checked;save()};
 let placing=null;
 function startPlace(i){if(!hasL)return;placing=i;$('#ptxt').textContent=`Tippe auf die Karte, wo „${S.stops[i].name||S.stops[i].street}“ liegt.`;$('#pbar').hidden=false;
  if(S.stops[i].lat==null&&S.set.startPos)M.view(S.set.startPos.lat,S.set.startPos.lng,12)}
-function mapClick(a,b){if(placing==null)return;const s=S.stops[placing];s.lat=a;s.lng=b;s.geo='manual';
- if(!S.seq.includes(placing))S.seq.push(placing);placing=null;$('#pbar').hidden=true;save();render();lineSoon();toast('Position gesetzt')}
+function mapClick(a,b){if(placing==null)return;const s=S.stops[placing];s.lat=a;s.lng=b;s.geo='manual';pinFix(s);
+ if(!S.seq.includes(placing))S.seq.push(placing);placing=null;$('#pbar').hidden=true;save();render();lineSoon();toast('Position gemerkt – gilt ab jetzt bei jeder Tour')}
 $('#pcan').onclick=()=>{placing=null;$('#pbar').hidden=true};
 
 /* ---------- Einkreisen ---------- */
