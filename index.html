@@ -20,7 +20,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
-.app{display:grid;grid-template-rows:auto 46vh auto 1fr;height:100%}
+.app{display:grid;grid-template-rows:auto 32vh auto 1fr;height:100%}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
 header .logo{width:38px;height:38px;flex:none;border-radius:50%}
 header h1{font-size:19px;margin:0;font-weight:700;white-space:nowrap}
@@ -221,7 +221,7 @@ const hasL=typeof L!=='undefined';
 let map,mLayer,lLayer,markers=[];
 if(hasL){
  map=L.map('map',{zoomControl:false,attributionControl:true}).setView([48.42,9.25],10);
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+ L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
  L.control.zoom({position:'bottomright'}).addTo(map);
  lLayer=L.layerGroup().addTo(map);mLayer=L.layerGroup().addTo(map);
 }else{$('#map').innerHTML='<div class="empty"><b>Karte nicht geladen</b>Bitte Internetverbindung prüfen und die Seite neu öffnen.</div>'}
@@ -468,7 +468,7 @@ $('#cur').addEventListener('click',e=>{
  if(c==='done'){const i=curIdx();if(i==null)return;const s=S.stops[i];s.done=true;s.doneAt=nowMin();S.last=i;save();render();lineSoon();
   const n=curIdx();
   if(n!=null){const ns=S.stops[n];if(hasL)map.panTo([ns.lat,ns.lng]);
-   if(S.set.autoNav!==false){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast(`(${s.nr}) geliefert – weiter zu ${ns.name||ns.street} (${ns.nr})`)}
+   if(S.set.autoNav===true){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast(`(${s.nr}) geliefert – weiter zu ${ns.name||ns.street} (${ns.nr})`)}
    else toast(`${s.name||s.street} geliefert`)}
   else toast('Letzter Stopp geliefert – Tour erledigt');
  }
@@ -510,7 +510,7 @@ $('#lok').onclick=()=>{lassoMode(false);toast('Gruppen gesetzt – jetzt „Opti
 $('#lclr').onclick=()=>{S.stops.forEach(s=>s.g=0);save();render();$('#lg').textContent=1;toast('Gruppen gelöscht')};
 
 /* ---------- Einstellungen, Import, Menü ---------- */
-function fillSet(){$('#fAuto').checked=S.set.autoNav!==false;$('#fStart').value=S.set.start||'';$('#fEnd').value=S.set.end||'';$('#fEndMode').value=S.set.endMode;$('#fTime').value=S.set.time;$('#fSvc').value=S.set.svc;$('#lEnd').hidden=S.set.endMode!=='addr'}
+function fillSet(){$('#fAuto').checked=S.set.autoNav===true;$('#fStart').value=S.set.start||'';$('#fEnd').value=S.set.end||'';$('#fEndMode').value=S.set.endMode;$('#fTime').value=S.set.time;$('#fSvc').value=S.set.svc;$('#lEnd').hidden=S.set.endMode!=='addr'}
 $('#fEndMode').onchange=e=>{$('#lEnd').hidden=e.target.value!=='addr'};
 $('#bSet').onclick=async()=>{
  const st=$('#fStart').value.trim(),en=$('#fEnd').value.trim();
