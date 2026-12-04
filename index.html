@@ -54,6 +54,11 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 .cur .rest b{font-size:19px;margin-right:4px}
 .lnr{color:var(--acc);font-weight:700;white-space:nowrap}
 .tuete{display:inline-block;background:var(--accd);color:#fff;font-size:15px;padding:2px 9px;border-radius:7px;margin-right:8px;vertical-align:3px;white-space:nowrap}
+.eggs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.egg{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:15px;padding:3px 10px 3px 7px;border-radius:999px;background:#fdf1c7;color:#6b4a10;border:1.5px solid #e6c463;white-space:nowrap}
+.egg.e10{background:#f3d27a;border-color:#c99a2e;color:#4d3407}
+.egg i{font-style:normal;font-size:17px;line-height:1}
+.cur .egg{font-size:17px;padding:5px 13px 5px 9px}.cur .egg i{font-size:20px}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:21px;font-weight:700;line-height:1.2;margin-top:2px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
@@ -181,6 +186,14 @@ function parseCSV(t){
  return rows.filter(r=>r.some(c=>c.trim()));
 }
 const clean=s=>fixMoji(s).replace(/\s+/g,' ').replace(/\s+-/g,'-').replace(/-\s+/g,'-').trim();
+function eggParse(t){
+ const eggs=[];const rest=t.replace(/(?:(\d+)\s*[x×*]\s*)?(\d{1,2})\s*-?\s*er(?:\s*-?\s*(?:pack(?:ung)?|eier|karton))?\b/gi,(_,q,n)=>{for(let i=0;i<(+q||1);i++)eggs.push(+n);return ''})
+  .replace(/\beier\b\s*:?/gi,'').replace(/^[\s,;:·+&-]+|[\s,;:·+&-]+$/g,'').replace(/\s{2,}/g,' ');
+ return{eggs,rest:eggs.length?rest:t};
+}
+function eggHtml(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);const k=Object.keys(c).sort((a,b)=>a-b);
+ return k.length?'<div class="eggs">'+k.map(n=>`<span class="egg ${+n>=10?'e10':''}"><i>🥚</i>${c[n]>1?c[n]+'× ':''}${+n}er</span>`).join('')+'</div>':''}
+function eggTxt(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);return Object.keys(c).sort((a,b)=>a-b).map(n=>(c[n]>1?c[n]+'× ':'')+n+'er')}
 function rowsToStops(rows){
  if(!rows.length)return[];
  const h=rows[0].map(c=>c.toLowerCase().trim());
@@ -190,9 +203,15 @@ function rowsToStops(rows){
  if(iS>=0&&!/\d{5}/.test(rows[0].join(' '))){
   start=1;m={id:find(/^(id|nr|nummer|#)$/),name:find(/name|kunde/),street:iS,zip:find(/plz|zip|postleitzahl|postal/),city:find(/^(ort|stadt|city)|ortschaft/),note:find(/notiz|hinweis|bemerkung|note|info/),x:[]};
  }
+ if(start===1){const ie=find(/eier|egg/);if(ie>=0)m.x=[ie]}
  const g=(r,i)=>i>=0&&i<r.length?clean(r[i]):'';
- return rows.slice(start).map((r,k)=>({id:g(r,m.id)||String(k+1),name:g(r,m.name),street:g(r,m.street),zip:g(r,m.zip),city:g(r,m.city),
-  note:[g(r,m.note),...m.x.map(i=>g(r,i))].filter(Boolean).join(' · '),nr:k+1,lat:null,lng:null,geo:'todo',g:0,done:false}))
+ return rows.slice(start).map((r,k)=>{
+  const used=new Set(Object.values(m).filter(v=>typeof v==='number'));
+  const extra=r.map((_,i)=>i).filter(i=>!used.has(i)&&(start===1?m.x.includes(i):i>=5));
+  const eggs=[],parts=[];
+  for(const t of [g(r,m.note),...extra.map(i=>g(r,i))]){if(!t)continue;const e=eggParse(t);eggs.push(...e.eggs);if(e.rest)parts.push(e.rest)}
+  return{id:g(r,m.id)||String(k+1),name:g(r,m.name),street:g(r,m.street),zip:g(r,m.zip),city:g(r,m.city),
+  note:parts.join(' · '),eggs,nr:k+1,lat:null,lng:null,geo:'todo',g:0,done:false}})
   .filter(s=>s.street||s.city);
 }
 //#parse-end
@@ -381,7 +400,7 @@ function stopRow(i,P){
  return `<li class="st ${s.done?'done':''} ${open?'sel':''}" data-i="${i}">
   <div class="num" style="--c:${c}">${s.lat==null?'!':esc(P.pos[i]??'')}</div>
   <div><div class="tl"><span class="nm">${esc(s.name||'Stopp')} <span class="lnr">(${s.nr})</span>${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
-  <div class="ad">${esc(addr(s))}</div>${s.note?`<div class="note">${esc(s.note)}</div>`:''}${warn}</div>
+  <div class="ad">${esc(addr(s))}</div>${eggHtml(s.eggs)}${s.note?`<div class="note">${esc(s.note)}</div>`:''}${warn}</div>
   ${open?`<div class="acts">
    ${s.lat!=null?`<a class="btn sm pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:''}
    <button class="btn sm" data-a="done">${s.done?'Wieder offen':'Erledigt'}</button>
@@ -397,6 +416,7 @@ function render(){
   <div class="k"><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b><small>${P.fromDone?'Reststrecke':'Strecke'}</small></div>
   <div class="k"><b>${fmtD(P.rest)}</b><small>Restzeit</small></div>
   <div class="k"><b>${fmtT(P.end)}</b><small>Ende ca.</small></div>
+  ${(()=>{const all=S.stops.flatMap(s=>s.eggs||[]);return all.length?`<div class="k"><b>🥚 ${eggTxt(all).join(' · ')}</b><small>Eier gesamt</small></div>`:''})()}
 `
   :'<div class="k"><b>Noch keine Tour</b><small>CSV aus dem Portal laden, dann optimieren</small></div>';
  if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>CSV laden</b>Die Datei braucht pro Zeile mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers();return}
@@ -437,7 +457,7 @@ function renderCur(P){
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt</div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
  el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total}${eta}</div>
-  <div class="big"><span class="tuete">Tüte ${s.nr}</span>${esc(s.name||'Stopp')}</div><div class="ad">${esc(addr(s))}</div>
+  <div class="big"><span class="tuete">Tüte ${s.nr}</span>${esc(s.name||'Stopp')}</div><div class="ad">${esc(addr(s))}</div>${eggHtml(s.eggs)}
   ${s.note?`<div class="note">${esc(s.note)}</div>`:''}${s.geo==='approx'?'<div class="warn">Position ungenau – Pin prüfen</div>':''}
   <div class="row"><a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>
   <button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button></div>
@@ -511,7 +531,7 @@ $('#bMenu').onclick=()=>{$('#mbar').hidden=!$('#mbar').hidden};
 $('#mok').onclick=()=>{$('#mbar').hidden=true};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const lines=['Reihenfolge;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',s.note].map(q).join(';')})];
+ const lines=['Reihenfolge;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.note].map(q).join(';')})];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=(S.name||'Tour')+' Reihenfolge.csv';a.click();
 };
 let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);save();selIdx=null;if(hasL)lLayer.clearLayers();fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
