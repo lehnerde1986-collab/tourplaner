@@ -205,23 +205,38 @@ function eggParse(t){
 function eggHtml(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);const k=Object.keys(c).sort((a,b)=>a-b);
  return k.length?'<div class="eggs">'+k.map(n=>`<span class="egg ${+n>=10?'e10':''}"><i>🥚</i>${c[n]>1?c[n]+'× ':''}${+n}er</span>`).join('')+'</div>':''}
 function eggTxt(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);return Object.keys(c).sort((a,b)=>a-b).map(n=>(c[n]>1?c[n]+'× ':'')+n+'er')}
+function detectCols(rows){
+ const sample=rows.slice(0,60),nc=Math.max(...sample.map(r=>r.length));
+ const frac=(i,re)=>{let n=0,t=0;for(const r of sample){const v=(r[i]||'').trim();if(!v)continue;t++;if(re.test(v))n++}return t?n/sample.length:0};
+ const ZIP=/^\d{5}$/,STR=/[A-Za-zÄÖÜäöüß].*\d|\d.*[A-Za-zÄÖÜäöüß]{3}/,NUM=/^\d{1,4}\s*[a-zA-Z]?(\s*[\/-]\s*\d+[a-zA-Z]?)?$/,ID=/^\d{1,5}$/,TXT=/[A-Za-zÄÖÜäöüß]{2}/;
+ let zip=-1,zb=0;for(let i=0;i<nc;i++){const v=frac(i,ZIP);if(v>zb+0.01){zb=v;zip=i}}
+ if(zip<0||zb<0.3)return{id:0,name:1,street:2,zip:3,city:4,num:-1,note:-1,x:[5,6,7]};
+ let street=-1,num=-1;
+ for(let i=zip-1;i>=0;i--){if(frac(i,STR)>=0.4){street=i;break}
+  if(i>0&&frac(i,NUM)>=0.4&&frac(i-1,TXT)>=0.4){street=i-1;num=i;break}}
+ if(street<0)street=Math.max(0,zip-1);
+ const city=zip+1<nc&&frac(zip+1,TXT)>=0.3?zip+1:-1;
+ const id=frac(0,ID)>=0.6&&street>0?0:-1;
+ const nameCols=[];for(let i=id+1;i<street;i++)nameCols.push(i);
+ const x=[];for(let i=(city>=0?city:zip)+1;i<nc;i++)x.push(i);
+ return{id,name:nameCols,street,num,zip,city,note:-1,x};
+}
 function rowsToStops(rows){
  if(!rows.length)return[];
  const h=rows[0].map(c=>c.toLowerCase().trim());
  const find=re=>h.findIndex(c=>re.test(c));
- let m={id:0,name:1,street:2,zip:3,city:4,note:7,x:[5,6]},start=0;
+ let m=detectCols(rows),start=0;
  const iS=find(/stra(ß|ss)e|street|adresse|address/);
  if(iS>=0&&!/\d{5}/.test(rows[0].join(' '))){
-  start=1;m={id:find(/^(id|nr|nummer|#)$/),name:find(/name|kunde/),street:iS,zip:find(/plz|zip|postleitzahl|postal/),city:find(/^(ort|stadt|city)|ortschaft/),note:find(/notiz|hinweis|bemerkung|note|info/),x:[]};
+  start=1;m={num:find(/^(hausnummer|hausnr|nr\.?)$/),id:find(/^(id|nummer|#)$/),name:find(/name|kunde/),street:iS,zip:find(/plz|zip|postleitzahl|postal/),city:find(/^(ort|stadt|city)|ortschaft/),note:find(/notiz|hinweis|bemerkung|note|info/),x:[]};
  }
  if(start===1){const ie=find(/eier|egg/);if(ie>=0)m.x=[ie]}
- const g=(r,i)=>i>=0&&i<r.length?clean(r[i]):'';
+ const g=(r,i)=>Array.isArray(i)?i.map(j=>g(r,j)).filter(Boolean).join(' '):(i>=0&&i<r.length?clean(r[i]):'');
  return rows.slice(start).map((r,k)=>{
-  const used=new Set(Object.values(m).filter(v=>typeof v==='number'));
-  const extra=r.map((_,i)=>i).filter(i=>!used.has(i)&&(start===1?m.x.includes(i):i>=5));
+  const extra=m.x.filter(i=>i<r.length);
   const eggs=[],parts=[];
   for(const t of [g(r,m.note),...extra.map(i=>g(r,i))]){if(!t)continue;const e=eggParse(t);eggs.push(...e.eggs);if(e.rest)parts.push(e.rest)}
-  return{id:g(r,m.id)||String(k+1),name:g(r,m.name),street:g(r,m.street),zip:g(r,m.zip),city:g(r,m.city),
+  return{id:g(r,m.id)||String(k+1),name:g(r,m.name),street:[g(r,m.street),m.num>=0?g(r,m.num):''].filter(Boolean).join(' '),zip:g(r,m.zip),city:g(r,m.city),
   note:parts.join(' · '),eggs,nr:k+1,lat:null,lng:null,geo:'todo',g:0,done:false}})
   .filter(s=>s.street||s.city);
 }
@@ -319,6 +334,8 @@ async function geocode(street,zip,city){
  if(!res||res.q!=='ok'){try{let r=await nomi({street,postalcode:zip,city});if(r&&okZip(r)){const c=fromN(r);if(!res||c.q==='ok')res=c}}catch(e){}}
  if(!res||res.q!=='ok'){try{const c=await photon(full,zip);if(c&&(!res||c.q==='ok'))res=c}catch(e){}}
  if(!res&&zip){try{let r=await nomi({postalcode:zip,city:city||''});if(r)res={lat:+r.lat,lng:+r.lon,q:'approx'}}catch(e){}}
+ if(!res&&(city||zip)){if(isG()){const r=await gGeo({address:[zip,city].filter(Boolean).join(' '),componentRestrictions:{country:'DE'}});if(r)res={...r,q:'approx'}}
+  if(!res&&city){try{let r=await nomi({q:city});if(r)res={lat:+r.lat,lng:+r.lon,q:'approx'}}catch(e){}}}
  if(res&&res.q==='ok'){GC[k]=res;saveGC()}
  return res;
 }
@@ -535,6 +552,7 @@ function renderCur(P){
  const el=$('#cur');el.hidden=false;
  const i=curIdx(),total=S.stops.filter(s=>s.lat!=null).length,dn=S.stops.filter(s=>s.done).length;
  const undo=S.last!=null&&S.stops[S.last]&&S.stops[S.last].done?`<button class="btn sm" data-c="undo">Rückgängig: ${esc(S.stops[S.last].name||S.stops[S.last].street)}</button>`:'';
+ if(!total){el.innerHTML=`<div class="lbl">${S.stops.length} Stopps geladen</div><div class="big">${busy?'Adressen werden gesucht …':'Noch keine Adresse auf der Karte'}</div>`;return}
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt</div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
  el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total}${eta}</div>
