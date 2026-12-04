@@ -52,6 +52,8 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 .cur[hidden]{display:none}
 .cur .rest{margin:-12px -14px 10px;padding:9px 14px;background:var(--acc2);color:var(--accd);font-size:14px;font-weight:600}
 .cur .rest b{font-size:19px;margin-right:4px}
+.lnr{color:var(--acc);font-weight:700;white-space:nowrap}
+.tuete{display:inline-block;background:var(--accd);color:#fff;font-size:15px;padding:2px 9px;border-radius:7px;margin-right:8px;vertical-align:3px;white-space:nowrap}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:21px;font-weight:700;line-height:1.2;margin-top:2px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
@@ -156,6 +158,7 @@ const DEF={name:'',set:{start:'Bäckerei Marquardt, Keltenstraße, 72829 Großen
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.set)S=structuredClone(DEF);
 if(S.set.v!==2){S.set.time='';S.set.svc=0.5;S.set.v=2}
+(S.stops||[]).forEach((s,i)=>{if(s.nr==null)s.nr=i+1});
 let GC={};try{GC=JSON.parse(localStorage.getItem(GKEY)||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const saveGC=()=>{try{localStorage.setItem(GKEY,JSON.stringify(GC))}catch(e){}};
@@ -189,7 +192,7 @@ function rowsToStops(rows){
  }
  const g=(r,i)=>i>=0&&i<r.length?clean(r[i]):'';
  return rows.slice(start).map((r,k)=>({id:g(r,m.id)||String(k+1),name:g(r,m.name),street:g(r,m.street),zip:g(r,m.zip),city:g(r,m.city),
-  note:[g(r,m.note),...m.x.map(i=>g(r,i))].filter(Boolean).join(' · '),lat:null,lng:null,geo:'todo',g:0,done:false}))
+  note:[g(r,m.note),...m.x.map(i=>g(r,i))].filter(Boolean).join(' · '),nr:k+1,lat:null,lng:null,geo:'todo',g:0,done:false}))
   .filter(s=>s.street||s.city);
 }
 //#parse-end
@@ -377,7 +380,7 @@ function stopRow(i,P){
  const eta=P.eta[i]!=null?fmtT(P.eta[i]):s.done?'erledigt'+(s.doneAt!=null?' '+fmtT(s.doneAt):''):'';
  return `<li class="st ${s.done?'done':''} ${open?'sel':''}" data-i="${i}">
   <div class="num" style="--c:${c}">${s.lat==null?'!':esc(P.pos[i]??'')}</div>
-  <div><div class="tl"><span class="nm">${esc(s.name||'Stopp '+s.id)}${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
+  <div><div class="tl"><span class="nm">${esc(s.name||'Stopp')} <span class="lnr">(${s.nr})</span>${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
   <div class="ad">${esc(addr(s))}</div>${s.note?`<div class="note">${esc(s.note)}</div>`:''}${warn}</div>
   ${open?`<div class="acts">
    ${s.lat!=null?`<a class="btn sm pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:''}
@@ -434,7 +437,7 @@ function renderCur(P){
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt</div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
  el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total}${eta}</div>
-  <div class="big">${esc(s.name||'Stopp '+s.id)}</div><div class="ad">${esc(addr(s))}</div>
+  <div class="big"><span class="tuete">Tüte ${s.nr}</span>${esc(s.name||'Stopp')}</div><div class="ad">${esc(addr(s))}</div>
   ${s.note?`<div class="note">${esc(s.note)}</div>`:''}${s.geo==='approx'?'<div class="warn">Position ungenau – Pin prüfen</div>':''}
   <div class="row"><a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>
   <button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button></div>
@@ -445,7 +448,7 @@ $('#cur').addEventListener('click',e=>{
  if(c==='done'){const i=curIdx();if(i==null)return;const s=S.stops[i];s.done=true;s.doneAt=nowMin();S.last=i;save();render();lineSoon();
   const n=curIdx();
   if(n!=null){const ns=S.stops[n];if(hasL)map.panTo([ns.lat,ns.lng]);
-   if(S.set.autoNav!==false){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast(`${s.name||s.street} geliefert – weiter zu ${ns.name||ns.street}`)}
+   if(S.set.autoNav!==false){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast(`(${s.nr}) geliefert – weiter zu ${ns.name||ns.street} (${ns.nr})`)}
    else toast(`${s.name||s.street} geliefert`)}
   else toast('Letzter Stopp geliefert – Tour erledigt');
  }
@@ -508,7 +511,7 @@ $('#bMenu').onclick=()=>{$('#mbar').hidden=!$('#mbar').hidden};
 $('#mok').onclick=()=>{$('#mbar').hidden=true};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const lines=['Reihenfolge;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',s.note].map(q).join(';')})];
+ const lines=['Reihenfolge;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',s.note].map(q).join(';')})];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=(S.name||'Tour')+' Reihenfolge.csv';a.click();
 };
 let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);save();selIdx=null;if(hasL)lLayer.clearLayers();fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
