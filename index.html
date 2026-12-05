@@ -71,6 +71,12 @@ body.tour header h1{display:none}
 .medot{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 7px #1a73e833;transform:translateY(50%)}
 .fixb{display:block;width:100%;text-align:left;margin-top:6px;padding:9px 10px;border-radius:8px;border:1.5px dashed #e0a21b;background:#fff8e6;color:#8a5a00;font-weight:600;font-size:14px;cursor:pointer}
 .fixb.bad{border-color:#e03131;background:#fff0f0;color:#b02525}
+.eggedit{display:flex;flex-wrap:wrap;gap:8px 16px;width:100%;padding:8px 10px;border-radius:10px;background:#fdf6dc;border:1px solid #ecd58a}
+.eg{display:flex;align-items:center;gap:8px;font-weight:700}
+.eg span{min-width:62px}.eg b{min-width:18px;text-align:center;font-size:17px}
+.eb{width:40px;height:40px;border-radius:50%;border:1.5px solid #c99a2e;background:#fff;color:#6b4a10;font-size:22px;line-height:1;cursor:pointer}
+.eb:disabled{opacity:.35}
+.ceggs{display:none;margin-top:8px}.cur.eggs-open .ceggs{display:block}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:21px;font-weight:700;line-height:1.2;margin-top:2px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
@@ -211,6 +217,11 @@ function eggParse(t){
   .replace(/\beier\b\s*:?/gi,'').replace(/^[\s,;:·+&-]+|[\s,;:·+&-]+$/g,'').replace(/\s{2,}/g,' ');
  return{eggs,rest:eggs.length?rest:t};
 }
+function eggEditor(s,att){const cnt=n=>(s.eggs||[]).filter(x=>x===n).length;
+ return `<div class="eggedit">${[6,10].map(n=>`<div class="eg"><span>🥚 ${n}er</span><button class="eb" ${att}="e-${n}" aria-label="${n}er weniger" ${cnt(n)?'':'disabled'}>−</button><b>${cnt(n)}</b><button class="eb" ${att}="e+${n}" aria-label="${n}er mehr">+</button></div>`).join('')}</div>`}
+function eggChange(s,code){const n=+code.slice(2);s.eggs=s.eggs||[];
+ if(code[1]==='+')s.eggs.push(n);else{const k=s.eggs.indexOf(n);if(k>=0)s.eggs.splice(k,1)}
+ save();render();toast(s.eggs.length?`Eier: ${eggTxt(s.eggs).join(' + ')}`:'Keine Eier mehr bei diesem Stopp')}
 function eggInline(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);
  return Object.keys(c).sort((a,b)=>a-b).map(n=>`<span class="egg ${+n>=10?'e10':''}"><i>🥚</i>${c[n]>1?c[n]+'× ':''}${+n}er</span>`).join('')}
 function addrNote(s){return `<div class="note">${esc(addr(s))}${s.note?`<b>${esc(s.note)}</b>`:''}</div>`}
@@ -518,6 +529,7 @@ function stopRow(i,P){
   ${addrNote(s)}${warn}</div>
   ${open?`<div class="acts">
    ${s.lat!=null?`<a class="btn sm pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:''}
+   ${eggEditor(s,'data-a')}
    <button class="btn sm" data-a="done">${s.done?'Wieder offen':'Erledigt'}</button>
    <button class="btn sm" data-a="up">Früher</button><button class="btn sm" data-a="down">Später</button>
    <button class="btn sm" data-a="place">Position setzen</button>
@@ -553,6 +565,7 @@ $('#list').addEventListener('click',e=>{
  const a=e.target.closest('[data-a]');if(e.target.closest('a'))return;
  if(!a){select(i);return}
  const act=a.dataset.a,p=S.seq.indexOf(i);
+ if(/^e[+-]\d+$/.test(act)){eggChange(s,act);return}
  if(act==='done'){s.done=!s.done;if(s.done){s.doneAt=nowMin();S.last=i}else delete s.doneAt}
  else if(act==='up'&&p>0){[S.seq[p-1],S.seq[p]]=[S.seq[p],S.seq[p-1]];lineSoon()}
  else if(act==='down'&&p<S.seq.length-1){[S.seq[p+1],S.seq[p]]=[S.seq[p],S.seq[p+1]];lineSoon()}
@@ -576,10 +589,10 @@ function renderCur(P){
  const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
  el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total} · Listen-Nr. ${s.nr}${eta}</div>
   <div class="big"><span class="tuete">Tüte ${P.pos[i]}</span>${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}</div>
-  ${addrNote(s)}${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
+  ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row"><a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>
   <button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button></div>
-  <div class="sub"><button class="btn sm" data-c="skip">Überspringen</button>${undo}</div>`;
+  <div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button><button class="btn sm" data-c="skip">Überspringen</button>${undo}</div>`;
 }
 $('#cur').addEventListener('click',e=>{
  const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;
@@ -591,6 +604,8 @@ $('#cur').addEventListener('click',e=>{
   else toast('Letzter Stopp geliefert – Tour erledigt');
  }
  else if(c==='place'){const i=curIdx();if(i!=null)startPlace(i)}
+ else if(/^e[+-]\d+$/.test(c)){const i=curIdx();if(i!=null)eggChange(S.stops[i],c)}
+ else if(c==='eggs'){$('#cur').classList.toggle('eggs-open')}
  else if(c==='skip'){const i=curIdx();if(i==null)return;const p=S.seq.indexOf(i);S.seq.splice(p,1);
   let at=S.seq.length;while(at>0&&S.stops[S.seq[at-1]].lat==null)at--;S.seq.splice(at,0,i);save();render();lineSoon();toast('Stopp ans Ende verschoben')}
  else if(c==='undo'){const s=S.stops[S.last];if(s){s.done=false;delete s.doneAt}S.last=null;save();render();lineSoon();toast('Rückgängig gemacht')}
