@@ -60,7 +60,12 @@ body.nomap .mapwrap,body.nomap .grip{display:none}
 body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 @media(min-width:900px){body.nomap .app{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:700px){body.tour header h1{display:block}}
-.cur{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:3px solid var(--acc);padding:8px 12px 10px;box-shadow:0 6px 14px #1f2a2a14}
+.cur{position:sticky;top:0;z-index:5;margin:6px 8px 8px;background:linear-gradient(180deg,#f7f4ee,#efebe3);border:1.5px solid #b9cfca;border-radius:18px;padding:10px 12px 12px;box-shadow:0 -8px 0 4px var(--bg),0 8px 22px #3b332314,0 1px 0 #fff8 inset;overflow:hidden}
+.cur::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--accd),var(--acc),#c9a23f);opacity:.9}
+.cur::after{content:"";position:absolute;right:8px;bottom:6px;width:56px;height:76px;opacity:.07;pointer-events:none;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath d='M10 27V10' stroke='%23000' stroke-width='1.6'/%3E%3Cg fill='%23000'%3E%3Cellipse cx='10' cy='5' rx='2.6' ry='4.2'/%3E%3Cellipse cx='6.6' cy='10.5' rx='2.3' ry='3.7' transform='rotate(-32 6.6 10.5)'/%3E%3Cellipse cx='13.4' cy='10.5' rx='2.3' ry='3.7' transform='rotate(32 13.4 10.5)'/%3E%3Cellipse cx='6.6' cy='16' rx='2.3' ry='3.7' transform='rotate(-32 6.6 16)'/%3E%3Cellipse cx='13.4' cy='16' rx='2.3' ry='3.7' transform='rotate(32 13.4 16)'/%3E%3C/g%3E%3C/svg%3E")}
+.cur>*{position:relative;z-index:1}
+.cur.focus{border-color:#d6a68e}
+.eclose{order:9;margin-left:auto}
 .cur[hidden]{display:none}
 .cur .rest{margin:-8px -12px 7px;padding:6px 12px;background:var(--acc2);color:var(--accd);font-size:14px;font-weight:600}
 .cur .rest b{font-size:17px;margin-right:4px}
@@ -85,7 +90,6 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 .eb{width:40px;height:40px;border-radius:50%;border:1.5px solid #c99a2e;background:#faf6ec;color:#6b4a10;font-size:22px;line-height:1;cursor:pointer}
 .eb:disabled{opacity:.35}
 .ceggs{display:none;margin-top:8px}.cur.eggs-open .ceggs{display:block}
-.cur.focus{border-bottom-color:#c0724e}
 .fbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 8px;padding:6px 8px 6px 10px;border-radius:9px;background:#f7e9e1;color:#8a4a2c;font-weight:700;font-size:14px}
 .dtog{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#eef3f2;color:var(--accd);font-weight:700;font-size:14px;border-bottom:1px solid var(--line);cursor:pointer}
 .dlink{font-weight:600;text-decoration:underline}
@@ -140,7 +144,10 @@ body.running .dtog{background:#2c3537;color:#9fd0c9}
 body.running .fbar{background:#3b2f29;color:#e6b49a}
 body.running .btn{color:var(--ink)}body.running .btn.pri,body.running .btn.dark,body.running .tuete{color:#fff}
 body.running .toast,body.running .upd,body.running .prog{background:#0f1214;color:#fff;box-shadow:0 6px 24px #000a}
-body.running .cur{box-shadow:0 6px 14px #0006}
+body.running .cur{background:linear-gradient(180deg,#2c3338,#262b2f);border-color:#3f6e6a;box-shadow:0 -8px 0 4px var(--bg),0 10px 26px #000a,0 1px 0 #ffffff12 inset}
+body.running .cur::after{opacity:.05;filter:invert(1)}
+body.running .cur.focus{border-color:#8a5a44}
+.runonly{display:none}body.running .runonly{display:inline-flex}
 body.running .lnr,body.running .cur .lbl{color:#7cc0b8}
 body.running .logo{filter:brightness(.85)}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
@@ -237,7 +244,7 @@ ol{list-style:none;margin:0;padding:0}
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
 <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="toast" id="toast"></div>
 <div class="upd" id="upd" hidden><span>Neue Version verfügbar</span><button class="btn sm pri" id="updb">Jetzt aktualisieren</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -289,7 +296,7 @@ function eggParse(t){
  return{eggs,rest:eggs.length?rest:t};
 }
 function eggEditor(s,att){const cnt=n=>(s.eggs||[]).filter(x=>x===n).length;
- return `<div class="eggedit">${[6,10].map(n=>`<div class="eg"><span>🥚 ${n}er</span><button class="eb" ${att}="e-${n}" aria-label="${n}er weniger" ${cnt(n)?'':'disabled'}>−</button><b>${cnt(n)}</b><button class="eb" ${att}="e+${n}" aria-label="${n}er mehr">+</button></div>`).join('')}</div>`}
+ return `<div class="eggedit">${att==='data-c'?`<button class="btn sm eclose" data-c="eggs">Fertig</button>`:''}${[6,10].map(n=>`<div class="eg"><span>🥚 ${n}er</span><button class="eb" ${att}="e-${n}" aria-label="${n}er weniger" ${cnt(n)?'':'disabled'}>−</button><b>${cnt(n)}</b><button class="eb" ${att}="e+${n}" aria-label="${n}er mehr">+</button></div>`).join('')}</div>`}
 function eggChange(s,code){const n=+code.slice(2);s.eggs=s.eggs||[];
  if(code[1]==='+')s.eggs.push(n);else{const k=s.eggs.indexOf(n);if(k>=0)s.eggs.splice(k,1)}
  save();render();toast(s.eggs.length?`Eier: ${eggTxt(s.eggs).join(' + ')}`:'Keine Eier mehr bei diesem Stopp')}
@@ -671,7 +678,7 @@ function renderCur(P){
   ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row">${s.lat!=null?`<a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:'<span></span>'}
   ${!running()?'<button class="btn" data-c="back">Fertig</button>':s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
-  <div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button><button class="btn sm" data-c="place">Position setzen</button>${undo}</div>`;
+  ${running()?(undo?`<div class="sub">${undo}</div>`:''):`<div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button><button class="btn sm" data-c="place">Position setzen</button>${undo}</div>`}`;
 }
 let animating=false;
 const reduceMotion=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
@@ -744,7 +751,7 @@ function startPlace(i){if(!hasL)return;if(document.body.classList.contains('noma
  if(S.stops[i].lat!=null)M.view(S.stops[i].lat,S.stops[i].lng,16);else if(S.set.startPos)M.view(S.set.startPos.lat,S.set.startPos.lng,12)}
 function mapClick(a,b){if(placing==null)return;const s=S.stops[placing];s.lat=a;s.lng=b;s.geo='manual';pinFix(s);
  if(!S.seq.includes(placing))S.seq.push(placing);placing=null;$('#pbar').hidden=true;save();render();lineSoon();toast('Position gemerkt – gilt ab jetzt bei jeder Tour')}
-$('#pcan').onclick=()=>{placing=null;$('#pbar').hidden=true};
+$('#pcan').onclick=()=>{placing=null;$('#pbar').hidden=true;if(running())setMapShown(false)};
 
 /* ---------- Einkreisen ---------- */
 const lz=$('#lasso'),lp=$('#lp');let lpts=[],drawing=false;
@@ -791,6 +798,8 @@ $('#bPlan').onclick=()=>{if(!S.stops.length)return;S.phase=running()?'plan':'run
 function setMapShown(on){document.body.classList.toggle('nomap',!on);$('#bMapT').textContent=on?'Karte aus':'Karte an';try{localStorage.setItem('tourplaner.nomap',on?'':'1')}catch(e){}if(on&&M&&M.resize)setTimeout(()=>{M.resize();fit()},60)}
 try{if(localStorage.getItem('tourplaner.nomap')==='1')setMapShown(false)}catch(e){}
 $('#bMap').onclick=()=>setMapShown(document.body.classList.contains('nomap'));
+$('#bEggs').onclick=()=>{$('#mbar').hidden=true;$('#cur').classList.add('eggs-open');$('#side').scrollTo({top:0,behavior:'smooth'})};
+$('#bPlace').onclick=()=>{$('#mbar').hidden=true;const i=shownIdx();if(i!=null)startPlace(i)};
 $('#bMap2').onclick=()=>{setMapShown(document.body.classList.contains('nomap'));$('#mbar').hidden=true};
 /* Karte größer/kleiner ziehen */
 {const app=document.querySelector('.app'),gr=$('#grip'),mw=document.querySelector('.mapwrap');
@@ -826,7 +835,7 @@ let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClo
 fillSet();render();initMap();
 setInterval(()=>{if(S.stops.length&&!busy&&placing==null&&!lz.classList.contains('on'))render()},30000);
 /* ---------- Schnelle Updates ---------- */
-const APP_V=27;
+const APP_V=28;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
