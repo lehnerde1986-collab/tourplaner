@@ -60,8 +60,7 @@ body.nomap .mapwrap,body.nomap .grip{display:none}
 body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 @media(min-width:900px){body.nomap .app{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:700px){body.tour header h1{display:block}}
-.cur{position:sticky;top:0;z-index:5;margin:6px 8px 8px;background:linear-gradient(180deg,#f7f4ee,#efebe3);border:1.5px solid #b9cfca;border-radius:18px;padding:10px 12px 12px;box-shadow:0 -8px 0 4px var(--bg),0 8px 22px #3b332314,0 1px 0 #fff8 inset;overflow:hidden}
-.cur::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--accd),var(--acc),#c9a23f);opacity:.9}
+.cur{position:sticky;top:0;z-index:5;margin:6px 8px 8px;background:linear-gradient(180deg,#f7f4ee,#efebe3);border:2.5px solid #9fbfb9;border-radius:18px;padding:10px 12px 12px;box-shadow:0 -8px 0 4px var(--bg),0 8px 22px #3b332314,0 1px 0 #fff8 inset;overflow:hidden}
 .cur::after{content:"";position:absolute;right:8px;bottom:6px;width:56px;height:76px;opacity:.07;pointer-events:none;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath d='M10 27V10' stroke='%23000' stroke-width='1.6'/%3E%3Cg fill='%23000'%3E%3Cellipse cx='10' cy='5' rx='2.6' ry='4.2'/%3E%3Cellipse cx='6.6' cy='10.5' rx='2.3' ry='3.7' transform='rotate(-32 6.6 10.5)'/%3E%3Cellipse cx='13.4' cy='10.5' rx='2.3' ry='3.7' transform='rotate(32 13.4 10.5)'/%3E%3Cellipse cx='6.6' cy='16' rx='2.3' ry='3.7' transform='rotate(-32 6.6 16)'/%3E%3Cellipse cx='13.4' cy='16' rx='2.3' ry='3.7' transform='rotate(32 13.4 16)'/%3E%3C/g%3E%3C/svg%3E")}
 .cur>*{position:relative;z-index:1}
 .cur.focus{border-color:#d6a68e}
@@ -126,7 +125,9 @@ body.running #set,body.running .startrow,body.running .tools label.btn,body.runn
 .hp{flex:1;min-width:0;display:none}
 body.running .hs{display:none}body.running .hp{display:block}
 .hpl{font-size:14px;color:var(--mute);margin-bottom:5px}.hpl b{color:var(--ink);font-size:16px}
-.hpb{height:8px;border-radius:5px;background:#dcd5c8;overflow:hidden}.hpb i{display:block;height:100%;background:var(--acc);border-radius:5px;transition:width .5s ease}
+.hpb{position:relative;height:8px;border-radius:5px;background:#dcd5c8;margin:8px 16px 0 0}
+.hpb i{transition:width .6s ease}
+.van{position:absolute;top:50%;width:30px;height:18px;transform:translate(-55%,-62%);transition:left .6s ease;filter:drop-shadow(0 1px 1.5px #0006)}.hpb i{display:block;height:100%;background:var(--acc);border-radius:5px;transition:width .5s ease}
 body.running .tools{display:none}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 8px}
 .tile{background:#dfe8e4;border:1px solid #c9d8d3;border-radius:10px;padding:6px 4px 5px;text-align:center;color:var(--accd)}
@@ -144,7 +145,7 @@ body.running .dtog{background:#2c3537;color:#9fd0c9}
 body.running .fbar{background:#3b2f29;color:#e6b49a}
 body.running .btn{color:var(--ink)}body.running .btn.pri,body.running .btn.dark,body.running .tuete{color:#fff}
 body.running .toast,body.running .upd,body.running .prog{background:#0f1214;color:#fff;box-shadow:0 6px 24px #000a}
-body.running .cur{background:linear-gradient(180deg,#2c3338,#262b2f);border-color:#3f6e6a;box-shadow:0 -8px 0 4px var(--bg),0 10px 26px #000a,0 1px 0 #ffffff12 inset}
+body.running .cur{background:linear-gradient(180deg,#2c3338,#262b2f);border-color:#4a807a;box-shadow:0 -8px 0 4px var(--bg),0 10px 26px #000a,0 1px 0 #ffffff12 inset}
 body.running .cur::after{opacity:.05;filter:invert(1)}
 body.running .cur.focus{border-color:#8a5a44}
 .runonly{display:none}body.running .runonly{display:inline-flex}
@@ -610,7 +611,7 @@ function render(){
  document.body.classList.toggle('tour',S.stops.length>0);document.body.classList.toggle('running',running());
  {const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=running()?'#262b2f':'#eeeae2'}
  {const tot=S.stops.filter(s=>s.lat!=null).length,dn=S.stops.filter(s=>s.done).length,pc=tot?Math.round(dn/tot*100):0;
-  $('#hp').innerHTML=running()?`<div class="hpl"><b>${dn} von ${tot}</b> geliefert</div><div class="hpb"><i style="width:${pc}%"></i></div>`:''}
+  $('#hp').innerHTML=running()?`<div class="hpl"><b>${dn} von ${tot}</b> geliefert</div><div class="hpb"><i style="width:${pc}%"></i><svg class="van" style="left:${pc}%" viewBox="0 0 34 20" aria-hidden="true"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H20v12H2z" fill="#f2ede3" stroke="#2f625f" stroke-width="1.4"/><path d="M20 6h6.2l4.3 4.8V15H20z" fill="#3f7d79" stroke="#2f625f" stroke-width="1.4" stroke-linejoin="round"/><path d="M22 7.6h3.6l2.6 2.9H22z" fill="#cfe4df"/><circle cx="8" cy="15.5" r="2.8" fill="#26302f" stroke="#f2ede3" stroke-width="1.2"/><circle cx="25" cy="15.5" r="2.8" fill="#26302f" stroke="#f2ede3" stroke-width="1.2"/><path d="M6 7.5h9" stroke="#c9a23f" stroke-width="1.6" stroke-linecap="round"/></svg></div>`:''}
  const P=plan(),n=S.stops.length,open=S.stops.filter(s=>!s.done&&s.lat!=null);
  const next=S.seq.map(i=>S.stops[i]).find(s=>!s.done&&s.lat!=null);
  $('#sum').innerHTML=n?`<div class="k"><b>${open.length}</b><small>offen/${n}</small></div>
@@ -835,7 +836,7 @@ let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClo
 fillSet();render();initMap();
 setInterval(()=>{if(S.stops.length&&!busy&&placing==null&&!lz.classList.contains('on'))render()},30000);
 /* ---------- Schnelle Updates ---------- */
-const APP_V=28;
+const APP_V=29;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
