@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#f5f2eb">
+<meta name="theme-color" content="#eeeae2">
 <title>Tourplaner</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;
- --bg:#e9e5dc;--card:#f5f2eb;--ink:#26302f;--mute:#6c716b;--line:#dcd5c8;--acc:#3f7d79;--acc2:#e2ebe7;--accd:#2f625f;
+ --bg:#e2ddd3;--card:#eeeae2;--ink:#26302f;--mute:#696e68;--line:#d6cfc2;--acc:#3f7d79;--acc2:#e2ebe7;--accd:#2f625f;
  --ok:#2f9e44;--warn:#f08c00;--bad:#e03131}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -128,6 +128,21 @@ body.running .tools{display:none}
 .tile{background:#dfe8e4;border:1px solid #c9d8d3;border-radius:10px;padding:6px 4px 5px;text-align:center;color:var(--accd)}
 .tile b{display:block;font-size:17px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile small{display:block;font-size:11px;font-weight:600;color:#5d6f6b;line-height:1.2}
+.theme-run{}
+body.running{--bg:#1c2023;--card:#262b2f;--ink:#e4e7e5;--mute:#9aa3a2;--line:#353c41;--acc:#5a9c96;--acc2:#2c3537;--accd:#3e7a75}
+body.running .note{background:#322d22;border-left-color:#b8943a;color:#e8dcc0}
+body.running .tile{background:#2d3739;border-color:#3b4749;color:#cfe4df}body.running .tile small{color:#93a6a2}
+body.running .hpb{background:#3a4146}
+body.running .egg{background:#463a1d;border-color:#7d6629;color:#f0d78e}body.running .egg.e10{background:#5a4718;border-color:#9a7c2c;color:#f7e2a0}
+body.running .eggedit{background:#322d22;border-color:#5d4f2a}body.running .eb{background:#262b2f;border-color:#9a7c2c;color:#f0d78e}
+body.running .fixb{background:#3a3020;border-color:#b8943a;color:#efd28a}body.running .fixb.bad{background:#3b2224;border-color:#c0484b;color:#f2a5a6}
+body.running .dtog{background:#2c3537;color:#9fd0c9}
+body.running .fbar{background:#3b2f29;color:#e6b49a}
+body.running .btn{color:var(--ink)}body.running .btn.pri,body.running .btn.dark,body.running .tuete{color:#fff}
+body.running .toast,body.running .upd,body.running .prog{background:#0f1214;color:#fff;box-shadow:0 6px 24px #000a}
+body.running .cur{box-shadow:0 6px 14px #0006}
+body.running .lnr,body.running .cur .lbl{color:#7cc0b8}
+body.running .logo{filter:brightness(.85)}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:19px;font-weight:700;line-height:1.25;margin-top:1px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -586,6 +601,7 @@ function stopRow(i,P){
 }
 function render(){
  document.body.classList.toggle('tour',S.stops.length>0);document.body.classList.toggle('running',running());
+ {const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=running()?'#262b2f':'#eeeae2'}
  {const tot=S.stops.filter(s=>s.lat!=null).length,dn=S.stops.filter(s=>s.done).length,pc=tot?Math.round(dn/tot*100):0;
   $('#hp').innerHTML=running()?`<div class="hpl"><b>${dn} von ${tot}</b> geliefert</div><div class="hpb"><i style="width:${pc}%"></i></div>`:''}
  const P=plan(),n=S.stops.length,open=S.stops.filter(s=>!s.done&&s.lat!=null);
@@ -810,7 +826,7 @@ let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClo
 fillSet();render();initMap();
 setInterval(()=>{if(S.stops.length&&!busy&&placing==null&&!lz.classList.contains('on'))render()},30000);
 /* ---------- Schnelle Updates ---------- */
-const APP_V=26;
+const APP_V=27;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();

@@ -1,4 +1,4 @@
-const C='tourplaner-v26',SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./logo-128.png'];
+const C='tourplaner-v27',SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./logo-128.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(SHELL.map(u=>fetch(u,{cache:'no-store'}).then(r=>c.put(u,r)).catch(()=>{})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('message',e=>{if(e.data==='skip')self.skipWaiting()});
