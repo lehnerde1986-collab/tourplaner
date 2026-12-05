@@ -88,6 +88,27 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 .fbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 8px;padding:6px 8px 6px 10px;border-radius:9px;background:#f7e9e1;color:#8a4a2c;font-weight:700;font-size:14px}
 .dtog{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#eef3f2;color:var(--accd);font-weight:700;font-size:14px;border-bottom:1px solid var(--line);cursor:pointer}
 .dlink{font-weight:600;text-decoration:underline}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:980;overflow:hidden}
+.crumb{position:absolute;width:24px;height:22px;transform:translate(-50%,-50%) scale(.2);animation:crumb 1s cubic-bezier(.18,.75,.3,1) forwards}
+.crumb svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 2px #0002)}
+.crumb.dot{width:9px;height:9px;border-radius:50%;background:var(--acc)}
+@keyframes crumb{0%{transform:translate(-50%,-50%) scale(.2) rotate(0);opacity:1}
+ 55%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(var(--s)) rotate(var(--rot));opacity:1}
+ 100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) + 80px)) scale(calc(var(--s) * .85)) rotate(calc(var(--rot) * 1.7));opacity:0}}
+.cur .btn.ok{background:#2f8f5b;border-color:#2f8f5b;animation:pop .38s cubic-bezier(.3,1.6,.5,1)}
+.cur .btn.ok svg{width:22px;height:22px}
+.cur .btn.ok svg path{stroke-dasharray:24;stroke-dashoffset:24;animation:draw .32s .04s ease-out forwards}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.cur.out>*:not(.rest){transition:transform .28s ease-in,opacity .26s ease-in;transform:translateX(-40px) rotate(-1deg);opacity:0}
+.cur.in>*:not(.rest){animation:slidein .5s cubic-bezier(.2,.9,.25,1.12) both}
+.cur.in>*:nth-child(3){animation-delay:.04s}.cur.in>*:nth-child(4){animation-delay:.08s}.cur.in>*:nth-child(5){animation-delay:.11s}.cur.in>*:nth-child(n+6){animation-delay:.14s}
+.cur.in .tuete{animation:tuete .6s .15s cubic-bezier(.3,1.8,.5,1) both}
+@keyframes slidein{from{transform:translateX(46px);opacity:0}to{transform:none;opacity:1}}
+@keyframes tuete{0%{transform:scale(.4) rotate(-12deg)}100%{transform:none}}
+.dtog.bump span:first-child{display:inline-block;animation:bump .55s cubic-bezier(.3,1.8,.5,1)}
+@keyframes bump{35%{transform:scale(1.3)}}
+@media(prefers-reduced-motion:reduce){.crumb,.cur.in>*,.cur .btn.ok,.cur .btn.ok svg path,.dtog.bump span{animation:none!important}.cur.out>*{transition:none!important}}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:19px;font-weight:700;line-height:1.25;margin-top:1px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -587,7 +608,7 @@ function renderCur(P){
  const nxt=curIdx(),i=shownIdx(),total=S.stops.filter(s=>s.lat!=null).length,dn=S.stops.filter(s=>s.done).length;
  const undo=S.last!=null&&S.stops[S.last]&&S.stops[S.last].done?`<button class="btn sm" data-c="undo">Rückgängig: ${esc(S.stops[S.last].name||S.stops[S.last].street)}</button>`:'';
  if(!total&&focusIdx==null){el.innerHTML=`<div class="lbl">${S.stops.length} Stopps geladen</div><div class="big">${busy?'Adressen werden gesucht …':'Noch keine Adresse auf der Karte'}</div>`;return}
- if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt</div><div class="sub">${undo}</div>`;return}
+ if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt – Feierabend!</div><div class="ad">Alle Weckle sind beim Kunden. Gute Fahrt nach Hause.</div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],foc=focusIdx!=null&&i!==nxt,eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
  const fixed=FX[akey(s.street,s.zip,s.city)];
  el.classList.toggle('focus',foc);
@@ -600,15 +621,49 @@ function renderCur(P){
   ${s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
   <div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button><button class="btn sm" data-c="place">Position setzen</button>${undo}</div>`;
 }
+let animating=false;
+const reduceMotion=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
+const FX_ROLL='<svg viewBox="0 0 26 20"><ellipse cx="13" cy="12" rx="12" ry="7.5" fill="#a8622a"/><ellipse cx="13" cy="10" rx="10.5" ry="6" fill="#d6914c"/><path d="M7.5 7.5c3.5 2.4 7.5 2.4 11 0" stroke="#8a4f1c" stroke-width="1.7" fill="none" stroke-linecap="round"/><ellipse cx="9" cy="8" rx="2.2" ry="1" fill="#f0c088" opacity=".8"/></svg>';
+const FX_WHEAT='<svg viewBox="0 0 20 28"><path d="M10 27V10" stroke="#b98a2a" stroke-width="1.6" stroke-linecap="round"/><g fill="#e2b24c"><ellipse cx="10" cy="5" rx="2.6" ry="4.2"/><ellipse cx="6.6" cy="10.5" rx="2.3" ry="3.7" transform="rotate(-32 6.6 10.5)"/><ellipse cx="13.4" cy="10.5" rx="2.3" ry="3.7" transform="rotate(32 13.4 10.5)"/><ellipse cx="6.6" cy="16" rx="2.3" ry="3.7" transform="rotate(-32 6.6 16)"/><ellipse cx="13.4" cy="16" rx="2.3" ry="3.7" transform="rotate(32 13.4 16)"/></g></svg>';
+const FX_EGG='<svg viewBox="0 0 20 24"><path d="M10 1.5C5.4 1.5 2.5 9 2.5 14a7.5 7.5 0 0 0 15 0c0-5-2.9-12.5-7.5-12.5Z" fill="#f7ead4" stroke="#d6bb8e" stroke-width="1.2"/><ellipse cx="7.2" cy="9" rx="1.6" ry="2.6" fill="#fff" opacity=".8"/></svg>';
+function burst(btn,egg,big){
+ const L=document.createElement('div');L.className='fx';document.body.appendChild(L);
+ const r=btn?btn.getBoundingClientRect():{left:innerWidth/2-1,top:innerHeight*.4,width:2,height:2};
+ const cx=r.left+r.width/2,cy=r.top+r.height/2,N=big?26:11;
+ for(let k=0;k<N;k++){
+  const d=document.createElement('div');const pick=k%5;
+  d.className='crumb'+(pick===4?' dot':'');
+  d.innerHTML=pick===4?'':(egg&&k%4===1?FX_EGG:(pick%2?FX_WHEAT:FX_ROLL));
+  const ang=(-90+(Math.random()*150-75))*Math.PI/180,dist=(big?110:60)+Math.random()*(big?140:70);
+  d.style.left=cx+'px';d.style.top=cy+'px';
+  d.style.setProperty('--dx',(Math.cos(ang)*dist).toFixed(1)+'px');
+  d.style.setProperty('--dy',(Math.sin(ang)*dist).toFixed(1)+'px');
+  d.style.setProperty('--rot',(Math.random()*300-150).toFixed(0)+'deg');
+  d.style.setProperty('--s',(.75+Math.random()*.5).toFixed(2));
+  d.style.animationDelay=(k*(big?22:14))+'ms';L.appendChild(d)}
+ setTimeout(()=>L.remove(),big?1900:1200);
+}
 function moveTo(i,pos){const p=S.seq.indexOf(i);if(p<0)return;S.seq.splice(p,1);S.seq.splice(Math.max(0,Math.min(pos,S.seq.length)),0,i)}
 $('#cur').addEventListener('click',e=>{
  const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;const i=shownIdx();if(i==null&&c!=='undo')return;const s=i!=null?S.stops[i]:null;
- if(c==='done'){s.done=true;s.doneAt=nowMin();S.last=i;focusIdx=null;selIdx=null;save();render();lineSoon();
-  const n=curIdx();
-  if(n!=null){const ns=S.stops[n];if(M)M.pan(ns.lat,ns.lng);
-   if(S.set.autoNav===true){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
-   toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
-  else toast('Letzter Stopp geliefert – Tour erledigt');
+ if(c==='done'){if(animating)return;
+  const finish=()=>{s.done=true;s.doneAt=nowMin();S.last=i;focusIdx=null;selIdx=null;save();render();lineSoon();animating=false;
+   const n=curIdx();
+   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520);
+    const t=document.querySelector('.dtog');if(t){t.classList.add('bump');setTimeout(()=>t.classList.remove('bump'),600)}
+    if(n==null)setTimeout(()=>burst(null,true,true),120)}
+   if(n!=null){const ns=S.stops[n];if(M)M.pan(ns.lat,ns.lng);
+    if(S.set.autoNav===true){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+    toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
+   else toast('Letzter Stopp geliefert – Feierabend!');
+  };
+  try{navigator.vibrate&&navigator.vibrate([16,50,22])}catch(e){}
+  if(reduceMotion()){finish();return}
+  animating=true;
+  b.classList.add('ok');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert!';
+  burst(b,(s.eggs||[]).length>0,false);
+  setTimeout(()=>$('#cur').classList.add('out'),330);
+  setTimeout(()=>{$('#cur').classList.remove('out');finish()},640);
  }
  else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
  else if(c==='back'){focusIdx=null;selIdx=null;render();const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng)}
