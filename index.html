@@ -584,12 +584,7 @@ function renderCur(P){
   ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row">${s.lat!=null?`<a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:'<span></span>'}
   ${s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
-  <div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button>${s.done?'':'<button class="btn sm" data-c="skip">Ans Ende</button>'}
-   ${foc&&!s.done?'<button class="btn sm" data-c="next">Als Nächstes anfahren</button>':''}
-   <button class="btn sm" data-c="up">Früher</button><button class="btn sm" data-c="down">Später</button>
-   <button class="btn sm" data-c="place">Position setzen</button>
-   ${fixed?'<button class="btn sm" data-c="unfix">Gemerkte Position löschen</button>':''}
-   ${s.g?'<button class="btn sm" data-c="ungroup">Aus Gruppe nehmen</button>':''}${undo}</div>`;
+  <div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button><button class="btn sm" data-c="place">Position setzen</button>${undo}</div>`;
 }
 function moveTo(i,pos){const p=S.seq.indexOf(i);if(p<0)return;S.seq.splice(p,1);S.seq.splice(Math.max(0,Math.min(pos,S.seq.length)),0,i)}
 $('#cur').addEventListener('click',e=>{
