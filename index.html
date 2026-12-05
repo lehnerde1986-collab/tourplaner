@@ -116,6 +116,8 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 .pinfo{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 4px;font-size:14px;color:var(--mute)}.pinfo b{color:var(--ink)}
 .row1{margin-top:10px}.gostart{width:100%;justify-content:center;min-height:54px;font-size:18px}.gostart svg{width:20px;height:20px}
 body.running #set,body.running .startrow,body.running .tools label.btn,body.running #bLasso,body.running #bOpt{display:none}
+.upd{position:fixed;left:10px;right:10px;bottom:14px;z-index:960;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 6px 24px #0005;font-weight:600}
+.upd[hidden]{display:none}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:19px;font-weight:700;line-height:1.25;margin-top:1px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -211,6 +213,7 @@ ol{list-style:none;margin:0;padding:0}
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
 <div class="toast" id="toast"></div>
+<div class="upd" id="upd" hidden><span>Neue Version verfügbar</span><button class="btn sm pri" id="updb">Jetzt aktualisieren</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
@@ -791,7 +794,30 @@ let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClo
 
 fillSet();render();initMap();
 setInterval(()=>{if(S.stops.length&&!busy&&placing==null&&!lz.classList.contains('on'))render()},30000);
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---------- Schnelle Updates ---------- */
+const APP_V=24;
+async function checkUpdate(auto){
+ if(location.protocol!=='https:')return;
+ try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
+  if(j.v>APP_V){
+   let tried=0;try{tried=+sessionStorage.getItem('tp.upd')||0}catch(e){}
+   if(auto&&tried<j.v){try{sessionStorage.setItem('tp.upd',j.v)}catch(e){}doUpdate();return}
+   $('#upd').hidden=false}}catch(e){}
+}
+async function doUpdate(){
+ $('#upd').hidden=true;toast('Neue Version wird geladen …');
+ try{const rg=await navigator.serviceWorker.getRegistration();if(rg){await rg.update();if(rg.waiting)rg.waiting.postMessage('skip')}}catch(e){}
+ try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
+ setTimeout(()=>location.reload(),400);
+}
+$('#updb').onclick=doUpdate;
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+ let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true});
+}
+checkUpdate(true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate(false)});
+setInterval(()=>checkUpdate(false),120000);
 }
 </script>
 </body>
