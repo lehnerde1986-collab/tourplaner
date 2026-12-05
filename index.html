@@ -589,7 +589,8 @@ function render(){
  let h=`<li class="st fix startrow"><div class="num">S</div><div><div class="tl"><span class="nm">Start${P.live?' (jetzt)':''}</span><span class="eta">${fmtT(P.start)}</span></div><div class="ad">${esc(S.set.start)}</div></div></li>`;
  const dn=routed.filter(i=>S.stops[i].done),op=routed.filter(i=>!S.stops[i].done);
  if(dn.length)h+=`<li class="dtog" data-x="dtog"><span>✓ ${dn.length} erledigt</span><span class="dlink">${showDone?'ausblenden':'anzeigen'}</span></li>`+(showDone?dn.map(i=>stopRow(i,P)).join(''):'');
- h+=op.map(i=>stopRow(i,P)).join('');
+ const inCard=(running()||focusIdx!=null)?shownIdx():null;
+ h+=op.filter(i=>i!==inCard).map(i=>stopRow(i,P)).join('');
  if(S.set.endMode!=='last')h+=`<li class="st fix"><div class="num">Z</div><div><div class="tl"><span class="nm">Ziel</span><span class="eta">${fmtT(P.end)}</span></div><div class="ad">${esc(S.set.endMode==='start'?S.set.start:S.set.end)}</div></div></li>`;
  if(nop.length)h+='<li class="sec">Ohne Position</li>'+nop.map(i=>stopRow(i,P)).join('');
  $('#list').innerHTML=h;drawMarkers();renderCur(P);
@@ -795,7 +796,7 @@ let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClo
 fillSet();render();initMap();
 setInterval(()=>{if(S.stops.length&&!busy&&placing==null&&!lz.classList.contains('on'))render()},30000);
 /* ---------- Schnelle Updates ---------- */
-const APP_V=24;
+const APP_V=25;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
