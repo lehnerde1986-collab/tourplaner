@@ -86,6 +86,8 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 .ceggs{display:none;margin-top:8px}.cur.eggs-open .ceggs{display:block}
 .cur.focus{border-bottom-color:#c0724e}
 .fbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 8px;padding:6px 8px 6px 10px;border-radius:9px;background:#f7e9e1;color:#8a4a2c;font-weight:700;font-size:14px}
+.dtog{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#eef3f2;color:var(--accd);font-weight:700;font-size:14px;border-bottom:1px solid var(--line);cursor:pointer}
+.dlink{font-weight:600;text-decoration:underline}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:19px;font-weight:700;line-height:1.25;margin-top:1px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -552,7 +554,9 @@ function render(){
  if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>CSV laden</b>Die Datei braucht pro Zeile mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers();return}
  const routed=S.seq.filter(i=>S.stops[i].lat!=null),nop=S.seq.filter(i=>S.stops[i].lat==null);
  let h=`<li class="st fix"><div class="num">S</div><div><div class="tl"><span class="nm">Start${P.live?' (jetzt)':''}</span><span class="eta">${fmtT(P.start)}</span></div><div class="ad">${esc(S.set.start)}</div></div></li>`;
- h+=routed.map(i=>stopRow(i,P)).join('');
+ const dn=routed.filter(i=>S.stops[i].done),op=routed.filter(i=>!S.stops[i].done);
+ if(dn.length)h+=`<li class="dtog" data-x="dtog"><span>✓ ${dn.length} erledigt</span><span class="dlink">${showDone?'ausblenden':'anzeigen'}</span></li>`+(showDone?dn.map(i=>stopRow(i,P)).join(''):'');
+ h+=op.map(i=>stopRow(i,P)).join('');
  if(S.set.endMode!=='last')h+=`<li class="st fix"><div class="num">Z</div><div><div class="tl"><span class="nm">Ziel</span><span class="eta">${fmtT(P.end)}</span></div><div class="ad">${esc(S.set.endMode==='start'?S.set.start:S.set.end)}</div></div></li>`;
  if(nop.length)h+='<li class="sec">Ohne Position</li>'+nop.map(i=>stopRow(i,P)).join('');
  $('#list').innerHTML=h;drawMarkers();renderCur(P);
@@ -564,7 +568,9 @@ function select(i,fromMap){
  if(M&&s.lat!=null&&!fromMap&&focusIdx!=null)M.pan(s.lat,s.lng);
  const sd=$('#side');if(sd&&focusIdx!=null)sd.scrollTo({top:0,behavior:'smooth'});
 }
+let showDone=false;
 $('#list').addEventListener('click',e=>{
+ if(e.target.closest('[data-x="dtog"]')){showDone=!showDone;render();return}
  const li=e.target.closest('.st[data-i]');if(!li)return;const i=+li.dataset.i;
  const a=e.target.closest('[data-a]');
  if(a&&a.dataset.a==='place'){focusIdx=i;selIdx=i;startPlace(i);return}
