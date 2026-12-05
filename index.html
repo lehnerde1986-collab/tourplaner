@@ -109,6 +109,13 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 .dtog.bump span:first-child{display:inline-block;animation:bump .55s cubic-bezier(.3,1.8,.5,1)}
 @keyframes bump{35%{transform:scale(1.3)}}
 @media(prefers-reduced-motion:reduce){.crumb,.cur.in>*,.cur .btn.ok,.cur .btn.ok svg path,.dtog.bump span{animation:none!important}.cur.out>*{transition:none!important}}
+.rest.run{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;text-align:center}
+.rest.run b{display:block;font-size:18px!important;margin:0!important;line-height:1.1;font-variant-numeric:tabular-nums}
+.rest.run small{display:block;font-size:11px;font-weight:600;color:var(--mute);line-height:1.2}
+.rest.run>div+div{border-left:1px solid #cfe0dd}
+.pinfo{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 4px;font-size:14px;color:var(--mute)}.pinfo b{color:var(--ink)}
+.row1{margin-top:10px}.gostart{width:100%;justify-content:center;min-height:54px;font-size:18px}.gostart svg{width:20px;height:20px}
+body.running #set,body.running .startrow,body.running .tools label.btn,body.running #bLasso,body.running #bOpt{display:none}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:19px;font-weight:700;line-height:1.25;margin-top:1px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -172,7 +179,7 @@ ol{list-style:none;margin:0;padding:0}
    <button class="btn sm" id="lclr">Gruppen löschen</button><button class="btn sm pri" id="lok">Fertig</button></div>
   <div class="bar" id="pbar" hidden><span id="ptxt">Tippe auf die Karte.</span><button class="btn sm" id="pcan">Abbrechen</button></div>
   <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
  </div>
  <div class="grip" id="grip" role="separator" aria-label="Kartengröße ändern" aria-orientation="horizontal"><i></i></div>
  <div class="tools">
@@ -218,6 +225,8 @@ const DEF={name:'',set:{start:'Bäckerei Marquardt, Keltenstraße, 72829 Großen
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.set)S=structuredClone(DEF);
 if(S.set.v!==2){S.set.time='';S.set.svc=0.5;S.set.v=2}
+if(!S.phase)S.phase=(S.stops||[]).some(s=>s.done)?'run':((S.stops||[]).length?'plan':'empty');
+const running=()=>S.phase==='run';
 (S.stops||[]).forEach((s,i)=>{if(s.nr==null)s.nr=i+1});
 let GC={};try{GC=JSON.parse(localStorage.getItem(GKEY)||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -525,20 +534,20 @@ const fmtD=s=>{const m=Math.round(s/60);return m<60?m+' min':Math.floor(m/60)+' 
 const addr=s=>[s.street,[s.zip,s.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 const navUrl=s=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(s.geo==='manual'||s.geo==='approx'?s.lat+','+s.lng:addr(s));
 function plan(){
- let t;if(S.set.time){const [h,m]=S.set.time.split(':').map(Number);t=h*60+m}else t=nowMin();
+ let t;if(running()&&S.startedAt!=null)t=S.startedAt;else if(S.set.time){const [h,m]=S.set.time.split(':').map(Number);t=h*60+m}else t=nowMin();
  const svc=S.set.svc==null?0.5:+S.set.svc;
- const out={eta:{},km:0,dur:0,start:t,end:t,pos:{},live:!S.set.time};let prev='S',n=0;
+ const out={eta:{},km:0,dur:0,start:t,end:t,pos:{},live:!S.set.time&&!running()};let prev='S',n=0;
  let lastDone=null;S.stops.forEach((s,i)=>{if(s.done&&s.doneAt!=null&&s.lat!=null&&(lastDone==null||s.doneAt>=S.stops[lastDone].doneAt))lastDone=i});
  if(lastDone!=null){t=S.stops[lastDone].doneAt;prev=lastDone;out.fromDone=true}
  const begin=t;
  for(const i of S.seq){const s=S.stops[i];if(s.lat==null)continue;n++;out.pos[i]=n;if(s.done)continue;
   const l=leg(prev,i);t+=l.dur/60;out.km+=l.dist;out.eta[i]=t;t+=svc;prev=i}
- out.lastEnd=t;
+ out.lastEnd=t;{let le=null;for(const i of S.seq){if(out.eta[i]!=null)le=out.eta[i]}out.lastEta=le}
  if(S.set.endMode!=='last'&&posOf('E')){const l=leg(prev,'E');t+=l.dur/60;out.km+=l.dist}
  out.end=t;
  const now=nowMin(),ci=S.seq.find(i=>!S.stops[i].done&&S.stops[i].lat!=null);
  const late=ci!=null&&out.eta[ci]!=null?Math.max(0,now-out.eta[ci]):0;
- if(late){for(const k in out.eta)out.eta[k]+=late;out.end+=late;out.lastEnd+=late}
+ if(late){for(const k in out.eta)out.eta[k]+=late;out.end+=late;out.lastEnd+=late;if(out.lastEta!=null)out.lastEta+=late}
  out.rest=Math.max(0,out.lastEnd-Math.max(now,begin))*60;out.dur=(out.end-begin)*60;return out;
 }
 function drawMarkers(){
@@ -562,7 +571,7 @@ function stopRow(i,P){
   ${addrNote(s)}${warn}</div></li>`;
 }
 function render(){
- document.body.classList.toggle('tour',S.stops.length>0);
+ document.body.classList.toggle('tour',S.stops.length>0);document.body.classList.toggle('running',running());
  const P=plan(),n=S.stops.length,open=S.stops.filter(s=>!s.done&&s.lat!=null);
  const next=S.seq.map(i=>S.stops[i]).find(s=>!s.done&&s.lat!=null);
  $('#sum').innerHTML=n?`<div class="k"><b>${open.length}</b><small>offen/${n}</small></div>
@@ -574,7 +583,7 @@ function render(){
   :'';
  if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>CSV laden</b>Die Datei braucht pro Zeile mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers();return}
  const routed=S.seq.filter(i=>S.stops[i].lat!=null),nop=S.seq.filter(i=>S.stops[i].lat==null);
- let h=`<li class="st fix"><div class="num">S</div><div><div class="tl"><span class="nm">Start${P.live?' (jetzt)':''}</span><span class="eta">${fmtT(P.start)}</span></div><div class="ad">${esc(S.set.start)}</div></div></li>`;
+ let h=`<li class="st fix startrow"><div class="num">S</div><div><div class="tl"><span class="nm">Start${P.live?' (jetzt)':''}</span><span class="eta">${fmtT(P.start)}</span></div><div class="ad">${esc(S.set.start)}</div></div></li>`;
  const dn=routed.filter(i=>S.stops[i].done),op=routed.filter(i=>!S.stops[i].done);
  if(dn.length)h+=`<li class="dtog" data-x="dtog"><span>✓ ${dn.length} erledigt</span><span class="dlink">${showDone?'ausblenden':'anzeigen'}</span></li>`+(showDone?dn.map(i=>stopRow(i,P)).join(''):'');
  h+=op.map(i=>stopRow(i,P)).join('');
@@ -608,17 +617,27 @@ function renderCur(P){
  const nxt=curIdx(),i=shownIdx(),total=S.stops.filter(s=>s.lat!=null).length,dn=S.stops.filter(s=>s.done).length;
  const undo=S.last!=null&&S.stops[S.last]&&S.stops[S.last].done?`<button class="btn sm" data-c="undo">Rückgängig: ${esc(S.stops[S.last].name||S.stops[S.last].street)}</button>`:'';
  if(!total&&focusIdx==null){el.innerHTML=`<div class="lbl">${S.stops.length} Stopps geladen</div><div class="big">${busy?'Adressen werden gesucht …':'Noch keine Adresse auf der Karte'}</div>`;return}
- if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt – Feierabend!</div><div class="ad">Alle Weckle sind beim Kunden. Gute Fahrt nach Hause.</div><div class="sub">${undo}</div>`;return}
+ el.classList.remove('focus');
+ if(!running()&&focusIdx==null){
+  const eggs=S.stops.flatMap(s=>s.eggs||[]);
+  el.innerHTML=`<div class="lbl">Planung · ${total} Stopps${S.mat?'':' · noch nicht optimiert'}</div>
+   <div class="big">Tour bereit?</div>
+   <div class="pinfo"><span><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b> Strecke</span><span><b>${fmtD(P.dur)}</b> Fahrzeit</span><span>letzter Stopp ca. <b>${fmtT(P.lastEta??P.lastEnd)}</b></span>${eggs.length?`<span>🥚 <b>${eggTxt(eggs).join(' · ')}</b></span>`:''}</div>
+   <div class="ad">Stopps prüfen, einkreisen, optimieren und Tüten packen. Danach losfahren.</div>
+   <div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>`;return}
+ if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Danach ist die App bereit für die nächste Liste.</div>
+   <div class="row"><button class="btn dark" data-c="finish">Ja, Tour abschließen</button><button class="btn" data-c="notyet">Noch nicht</button></div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],foc=focusIdx!=null&&i!==nxt,eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
  const fixed=FX[akey(s.street,s.zip,s.city)];
  el.classList.toggle('focus',foc);
- el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div>
+ const openN=S.stops.filter(x=>!x.done&&x.lat!=null).length;
+ el.innerHTML=`${running()?`<div class="rest run"><div><b>${openN}</b><small>${openN===1?'Stopp offen':'Stopps offen'}</small></div><div><b>${fmtT(P.lastEta??P.lastEnd)}</b><small>am letzten Stopp</small></div><div><b>${fmtD(P.rest)}</b><small>noch</small></div></div>`:`<div class="rest"><b>Planung</b> · Tour noch nicht gestartet</div>`}
   ${foc?`<div class="fbar"><span>Ausgewählter Stopp</span><button class="btn sm" data-c="back">Zurück zum Nächsten</button></div>`:''}
   <div class="lbl">${P.pos[i]?`Stopp ${P.pos[i]} von ${total} · `:''}Listen-Nr. ${s.nr}${eta}${s.done?' · erledigt':''}</div>
   <div class="big">${P.pos[i]?`<span class="tuete">Tüte ${P.pos[i]}</span>`:''}${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}</div>
   ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row">${s.lat!=null?`<a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:'<span></span>'}
-  ${s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
+  ${!running()?'<button class="btn" data-c="back">Fertig</button>':s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
   <div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button><button class="btn sm" data-c="place">Position setzen</button>${undo}</div>`;
 }
 let animating=false;
@@ -645,7 +664,7 @@ function burst(btn,egg,big){
 }
 function moveTo(i,pos){const p=S.seq.indexOf(i);if(p<0)return;S.seq.splice(p,1);S.seq.splice(Math.max(0,Math.min(pos,S.seq.length)),0,i)}
 $('#cur').addEventListener('click',e=>{
- const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;const i=shownIdx();if(i==null&&c!=='undo')return;const s=i!=null?S.stops[i]:null;
+ const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;const i=shownIdx();if(i==null&&!['undo','finish','notyet','start'].includes(c))return;const s=i!=null?S.stops[i]:null;
  if(c==='done'){if(animating)return;
   const finish=()=>{s.done=true;s.doneAt=nowMin();S.last=i;focusIdx=null;selIdx=null;save();render();lineSoon();animating=false;
    const n=curIdx();
@@ -665,6 +684,13 @@ $('#cur').addEventListener('click',e=>{
   setTimeout(()=>$('#cur').classList.add('out'),330);
   setTimeout(()=>{$('#cur').classList.remove('out');finish()},640);
  }
+ else if(c==='start'){S.phase='run';S.startedAt=nowMin();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
+  const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng);
+  if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
+  toast('Gute Fahrt! Die Zeiten laufen ab jetzt mit.')}
+ else if(c==='finish'){if(!reduceMotion())burst(null,true,true);
+  S.stops=[];S.seq=[];S.mat=null;S.last=null;S.startedAt=null;S.phase='empty';S.name='';focusIdx=null;selIdx=null;save();if(M)M.line(null);render();toast('Tour abgeschlossen – bis zum nächsten Mal!')}
+ else if(c==='notyet'){toast('Okay – du kannst die Tour später abschließen')}
  else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
  else if(c==='back'){focusIdx=null;selIdx=null;render();const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng)}
  else if(c==='place'){startPlace(i)}
@@ -724,10 +750,11 @@ $('#bSet').onclick=async()=>{
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{const stops=rowsToStops(parseCSV(decodeBuf(await f.arrayBuffer())));
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
-  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;
+  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
  }catch(err){toast('Datei konnte nicht gelesen werden')}};
 $('#bOpt').onclick=optimize;
+$('#bPlan').onclick=()=>{if(!S.stops.length)return;S.phase=running()?'plan':'run';if(running()&&S.startedAt==null)S.startedAt=nowMin();save();render();$('#mbar').hidden=true;toast(running()?'Auslieferung fortgesetzt':'Zurück in der Planung – deine Haken bleiben erhalten')};
 function setMapShown(on){document.body.classList.toggle('nomap',!on);$('#bMapT').textContent=on?'Karte aus':'Karte an';try{localStorage.setItem('tourplaner.nomap',on?'':'1')}catch(e){}if(on&&M&&M.resize)setTimeout(()=>{M.resize();fit()},60)}
 try{if(localStorage.getItem('tourplaner.nomap')==='1')setMapShown(false)}catch(e){}
 $('#bMap').onclick=()=>setMapShown(document.body.classList.contains('nomap'));
@@ -752,14 +779,14 @@ $('#bMe').onclick=()=>{if(!M)return;if(meP){M.pan(meP.lat,meP.lng);return}
  $('#bMe').classList.add('on');
  meW=navigator.geolocation.watchPosition(p=>{const f=!meP;meP={lat:p.coords.latitude,lng:p.coords.longitude};M.me(meP.lat,meP.lng);if(f)M.pan(meP.lat,meP.lng)},
   ()=>{toast('Standort nicht freigegeben');$('#bMe').classList.remove('on')},{enableHighAccuracy:true,maximumAge:5000})};
-$('#bMenu').onclick=()=>{$('#mbar').hidden=!$('#mbar').hidden};
+$('#bMenu').onclick=()=>{$('#bPlan').textContent=running()?'Zurück zur Planung':'Auslieferung fortsetzen';$('#bPlan').hidden=!S.stops.length||(!running()&&!S.stops.some(s=>s.done));$('#mbar').hidden=!$('#mbar').hidden};
 $('#mok').onclick=()=>{$('#mbar').hidden=true};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.note].map(q).join(';')})];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=(S.name||'Tour')+' Reihenfolge.csv';a.click();
 };
-let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);save();selIdx=null;focusIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
+let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);S.phase='empty';save();selIdx=null;focusIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
  b.dataset.c=1;b.textContent='Wirklich löschen?';clearTimeout(rstT);rstT=setTimeout(()=>{delete b.dataset.c;b.textContent='Tour löschen'},3000)};
 
 fillSet();render();initMap();
