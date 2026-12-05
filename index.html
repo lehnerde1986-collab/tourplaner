@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#f7f8f6">
+<meta name="theme-color" content="#f5f2eb">
 <title>Tourplaner</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;
- --bg:#f7f8f6;--card:#fff;--ink:#1f2a2a;--mute:#66706f;--line:#e1e6e4;--acc:#3f7d79;--acc2:#e9f2f1;--accd:#2f625f;
+ --bg:#e9e5dc;--card:#f5f2eb;--ink:#26302f;--mute:#6c716b;--line:#dcd5c8;--acc:#3f7d79;--acc2:#e2ebe7;--accd:#2f625f;
  --ok:#2f9e44;--warn:#f08c00;--bad:#e03131}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -37,6 +37,7 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 .bar{position:absolute;left:10px;right:10px;top:10px;z-index:700;background:var(--card);border-radius:12px;padding:10px 12px;
  box-shadow:0 4px 18px #0003;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
 .bar[hidden]{display:none}
+#mbar{position:fixed;left:10px;right:10px;top:64px;z-index:970}
 .bar span{flex:1 1 160px}
 .tools .btn{flex:none;padding:0 10px;font-size:14px;gap:5px}.tools .btn svg{width:16px;height:16px}
 .tools #bOpt{margin-left:auto}
@@ -81,7 +82,7 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 .eggedit{display:flex;flex-wrap:wrap;gap:8px 16px;width:100%;padding:8px 10px;border-radius:10px;background:#fdf6dc;border:1px solid #ecd58a}
 .eg{display:flex;align-items:center;gap:8px;font-weight:700}
 .eg span{min-width:62px}.eg b{min-width:18px;text-align:center;font-size:17px}
-.eb{width:40px;height:40px;border-radius:50%;border:1.5px solid #c99a2e;background:#fff;color:#6b4a10;font-size:22px;line-height:1;cursor:pointer}
+.eb{width:40px;height:40px;border-radius:50%;border:1.5px solid #c99a2e;background:#faf6ec;color:#6b4a10;font-size:22px;line-height:1;cursor:pointer}
 .eb:disabled{opacity:.35}
 .ceggs{display:none;margin-top:8px}.cur.eggs-open .ceggs{display:block}
 .cur.focus{border-bottom-color:#c0724e}
@@ -118,6 +119,15 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 body.running #set,body.running .startrow,body.running .tools label.btn,body.running #bLasso,body.running #bOpt{display:none}
 .upd{position:fixed;left:10px;right:10px;bottom:14px;z-index:960;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 6px 24px #0005;font-weight:600}
 .upd[hidden]{display:none}
+.hp{flex:1;min-width:0;display:none}
+body.running .hs{display:none}body.running .hp{display:block}
+.hpl{font-size:14px;color:var(--mute);margin-bottom:5px}.hpl b{color:var(--ink);font-size:16px}
+.hpb{height:8px;border-radius:5px;background:#dcd5c8;overflow:hidden}.hpb i{display:block;height:100%;background:var(--acc);border-radius:5px;transition:width .5s ease}
+body.running .tools{display:none}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 8px}
+.tile{background:#dfe8e4;border:1px solid #c9d8d3;border-radius:10px;padding:6px 4px 5px;text-align:center;color:var(--accd)}
+.tile b{display:block;font-size:17px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile small{display:block;font-size:11px;font-weight:600;color:#5d6f6b;line-height:1.2}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:19px;font-weight:700;line-height:1.25;margin-top:1px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -143,7 +153,7 @@ ol{list-style:none;margin:0;padding:0}
 .nm{font-weight:700;font-size:15px;line-height:1.3}
 .eta{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;font-size:14px}
 .ad{font-size:13px;color:var(--mute);line-height:1.3}
-.note{margin-top:3px;font-size:13px;line-height:1.35;background:#fbf6e4;border-left:3px solid #d9b44a;padding:2px 7px;border-radius:4px}
+.note{margin-top:3px;font-size:13px;line-height:1.35;background:#f1e9d3;border-left:3px solid #cfa940;padding:2px 7px;border-radius:4px}
 .warn{margin-top:5px;font-size:13px;font-weight:600;color:var(--warn)}
 .warn.bad{color:var(--bad)}
 .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}
@@ -171,7 +181,7 @@ ol{list-style:none;margin:0;padding:0}
 </head>
 <body>
 <div class="app">
- <header><img class="logo" src="logo-128.png" alt="Morgaweckle" width="38" height="38"><h1>Tour<i>planer</i></h1><div class="hs" id="sum"></div>
+ <header><img class="logo" src="logo-128.png" alt="Morgaweckle" width="38" height="38"><h1>Tour<i>planer</i></h1><div class="hs" id="sum"></div><div class="hp" id="hp"></div>
   <button class="btn sm" id="bMenu" aria-label="Menü">Mehr</button></header>
  <div class="mapwrap">
   <div id="map"></div>
@@ -180,8 +190,7 @@ ol{list-style:none;margin:0;padding:0}
   <div class="bar" id="lbar" hidden><span><b>Gruppe <span id="lg">1</span> einkreisen.</b> Jede Umrandung wird die nächste Gruppe in Fahrreihenfolge.</span>
    <button class="btn sm" id="lclr">Gruppen löschen</button><button class="btn sm pri" id="lok">Fertig</button></div>
   <div class="bar" id="pbar" hidden><span id="ptxt">Tippe auf die Karte.</span><button class="btn sm" id="pcan">Abbrechen</button></div>
-  <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+
  </div>
  <div class="grip" id="grip" role="separator" aria-label="Kartengröße ändern" aria-orientation="horizontal"><i></i></div>
  <div class="tools">
@@ -212,6 +221,8 @@ ol{list-style:none;margin:0;padding:0}
  </div>
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
+<div class="bar" id="mbar" hidden><span>Tour</span>
+   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="toast" id="toast"></div>
 <div class="upd" id="upd" hidden><span>Neue Version verfügbar</span><button class="btn sm pri" id="updb">Jetzt aktualisieren</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -575,6 +586,8 @@ function stopRow(i,P){
 }
 function render(){
  document.body.classList.toggle('tour',S.stops.length>0);document.body.classList.toggle('running',running());
+ {const tot=S.stops.filter(s=>s.lat!=null).length,dn=S.stops.filter(s=>s.done).length,pc=tot?Math.round(dn/tot*100):0;
+  $('#hp').innerHTML=running()?`<div class="hpl"><b>${dn} von ${tot}</b> geliefert</div><div class="hpb"><i style="width:${pc}%"></i></div>`:''}
  const P=plan(),n=S.stops.length,open=S.stops.filter(s=>!s.done&&s.lat!=null);
  const next=S.seq.map(i=>S.stops[i]).find(s=>!s.done&&s.lat!=null);
  $('#sum').innerHTML=n?`<div class="k"><b>${open.length}</b><small>offen/${n}</small></div>
@@ -635,7 +648,7 @@ function renderCur(P){
  const fixed=FX[akey(s.street,s.zip,s.city)];
  el.classList.toggle('focus',foc);
  const openN=S.stops.filter(x=>!x.done&&x.lat!=null).length;
- el.innerHTML=`${running()?`<div class="rest run"><div><b>${openN}</b><small>${openN===1?'Stopp offen':'Stopps offen'}</small></div><div><b>${fmtT(P.lastEta??P.lastEnd)}</b><small>am letzten Stopp</small></div><div><b>${fmtD(P.rest)}</b><small>noch</small></div></div>`:`<div class="rest"><b>Planung</b> · Tour noch nicht gestartet</div>`}
+ el.innerHTML=`${running()?`<div class="tiles"><div class="tile"><b>${openN}</b><small>${openN===1?'Stopp offen':'Stopps offen'}</small></div><div class="tile"><b>${fmtT(P.lastEta??P.lastEnd)}</b><small>am letzten Stopp</small></div><div class="tile"><b>${fmtD(P.rest)}</b><small>Restzeit</small></div><div class="tile"><b>${Math.round(P.km/1000)} km</b><small>Reststrecke</small></div></div>`:`<div class="rest"><b>Planung</b> · Tour noch nicht gestartet</div>`}
   ${foc?`<div class="fbar"><span>Ausgewählter Stopp</span><button class="btn sm" data-c="back">Zurück zum Nächsten</button></div>`:''}
   <div class="lbl">${P.pos[i]?`Stopp ${P.pos[i]} von ${total} · `:''}Listen-Nr. ${s.nr}${eta}${s.done?' · erledigt':''}</div>
   <div class="big">${P.pos[i]?`<span class="tuete">Tüte ${P.pos[i]}</span>`:''}${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}</div>
@@ -688,11 +701,11 @@ $('#cur').addEventListener('click',e=>{
   setTimeout(()=>$('#cur').classList.add('out'),330);
   setTimeout(()=>{$('#cur').classList.remove('out');finish()},640);
  }
- else if(c==='start'){S.phase='run';S.startedAt=nowMin();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
+ else if(c==='start'){setMapShown(false);S.phase='run';S.startedAt=nowMin();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
   const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng);
   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
   toast('Gute Fahrt! Die Zeiten laufen ab jetzt mit.')}
- else if(c==='finish'){if(!reduceMotion())burst(null,true,true);
+ else if(c==='finish'){setMapShown(true);if(!reduceMotion())burst(null,true,true);
   S.stops=[];S.seq=[];S.mat=null;S.last=null;S.startedAt=null;S.phase='empty';S.name='';focusIdx=null;selIdx=null;save();if(M)M.line(null);render();toast('Tour abgeschlossen – bis zum nächsten Mal!')}
  else if(c==='notyet'){toast('Okay – du kannst die Tour später abschließen')}
  else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
@@ -762,6 +775,7 @@ $('#bPlan').onclick=()=>{if(!S.stops.length)return;S.phase=running()?'plan':'run
 function setMapShown(on){document.body.classList.toggle('nomap',!on);$('#bMapT').textContent=on?'Karte aus':'Karte an';try{localStorage.setItem('tourplaner.nomap',on?'':'1')}catch(e){}if(on&&M&&M.resize)setTimeout(()=>{M.resize();fit()},60)}
 try{if(localStorage.getItem('tourplaner.nomap')==='1')setMapShown(false)}catch(e){}
 $('#bMap').onclick=()=>setMapShown(document.body.classList.contains('nomap'));
+$('#bMap2').onclick=()=>{setMapShown(document.body.classList.contains('nomap'));$('#mbar').hidden=true};
 /* Karte größer/kleiner ziehen */
 {const app=document.querySelector('.app'),gr=$('#grip'),mw=document.querySelector('.mapwrap');
  const clampH=v=>Math.max(90,Math.min(window.innerHeight-230,v));
@@ -796,7 +810,7 @@ let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClo
 fillSet();render();initMap();
 setInterval(()=>{if(S.stops.length&&!busy&&placing==null&&!lz.classList.contains('on'))render()},30000);
 /* ---------- Schnelle Updates ---------- */
-const APP_V=25;
+const APP_V=26;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
