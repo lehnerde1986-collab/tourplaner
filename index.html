@@ -77,6 +77,8 @@ body.tour header h1{display:none}
 .eb{width:40px;height:40px;border-radius:50%;border:1.5px solid #c99a2e;background:#fff;color:#6b4a10;font-size:22px;line-height:1;cursor:pointer}
 .eb:disabled{opacity:.35}
 .ceggs{display:none;margin-top:8px}.cur.eggs-open .ceggs{display:block}
+.cur.focus{border-bottom-color:#c0724e}
+.fbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 8px;padding:6px 8px 6px 10px;border-radius:9px;background:#f7e9e1;color:#8a4a2c;font-weight:700;font-size:14px}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:21px;font-weight:700;line-height:1.2;margin-top:2px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
@@ -526,15 +528,7 @@ function stopRow(i,P){
  return `<li class="st ${s.done?'done':''} ${open?'sel':''}" data-i="${i}">
   <div class="num" style="--c:${c}">${s.lat==null?'!':esc(P.pos[i]??'')}</div>
   <div><div class="tl"><span class="nm">${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
-  ${addrNote(s)}${warn}</div>
-  ${open?`<div class="acts">
-   ${s.lat!=null?`<a class="btn sm pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:''}
-   ${eggEditor(s,'data-a')}
-   <button class="btn sm" data-a="done">${s.done?'Wieder offen':'Erledigt'}</button>
-   <button class="btn sm" data-a="up">Früher</button><button class="btn sm" data-a="down">Später</button>
-   <button class="btn sm" data-a="place">Position setzen</button>
-   ${FX[akey(s.street,s.zip,s.city)]?'<button class="btn sm" data-a="unfix">Gemerkte Position löschen</button>':''}
-   ${s.g?'<button class="btn sm" data-a="ungroup">Aus Gruppe nehmen</button>':''}</div>`:''}</li>`;
+  ${addrNote(s)}${warn}</div></li>`;
 }
 function render(){
  document.body.classList.toggle('tour',S.stops.length>0);
@@ -555,60 +549,69 @@ function render(){
  if(nop.length)h+='<li class="sec">Ohne Position</li>'+nop.map(i=>stopRow(i,P)).join('');
  $('#list').innerHTML=h;drawMarkers();renderCur(P);
 }
+let focusIdx=null;
 function select(i,fromMap){
- selIdx=selIdx===i&&!fromMap?null:i;render();
- const s=S.stops[i];if(M&&s.lat!=null&&!fromMap)M.pan(s.lat,s.lng);
- if(fromMap){const el=document.querySelector(`.st[data-i="${i}"]`);if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})}
+ if(focusIdx===i&&!fromMap){focusIdx=null;selIdx=null}else{focusIdx=i;selIdx=i}
+ render();const s=S.stops[i];
+ if(M&&s.lat!=null&&!fromMap&&focusIdx!=null)M.pan(s.lat,s.lng);
+ const sd=$('#side');if(sd&&focusIdx!=null)sd.scrollTo({top:0,behavior:'smooth'});
 }
 $('#list').addEventListener('click',e=>{
- const li=e.target.closest('.st[data-i]');if(!li)return;const i=+li.dataset.i,s=S.stops[i];
- const a=e.target.closest('[data-a]');if(e.target.closest('a'))return;
- if(!a){select(i);return}
- const act=a.dataset.a,p=S.seq.indexOf(i);
- if(/^e[+-]\d+$/.test(act)){eggChange(s,act);return}
- if(act==='done'){s.done=!s.done;if(s.done){s.doneAt=nowMin();S.last=i}else delete s.doneAt}
- else if(act==='up'&&p>0){[S.seq[p-1],S.seq[p]]=[S.seq[p],S.seq[p-1]];lineSoon()}
- else if(act==='down'&&p<S.seq.length-1){[S.seq[p+1],S.seq[p]]=[S.seq[p],S.seq[p+1]];lineSoon()}
- else if(act==='ungroup'){s.g=0}
- else if(act==='place'){startPlace(i);return}
- else if(act==='unfix'){delete FX[akey(s.street,s.zip,s.city)];saveFX();s.geo='todo';s.lat=null;s.lng=null;save();render();geocodeAll();toast('Gemerkte Position gelöscht – suche neu');return}
- if(act==='done')lineSoon();
- save();render();
+ const li=e.target.closest('.st[data-i]');if(!li)return;const i=+li.dataset.i;
+ const a=e.target.closest('[data-a]');
+ if(a&&a.dataset.a==='place'){focusIdx=i;selIdx=i;startPlace(i);return}
+ select(i);
 });
-
 
 /* ---------- Fahrmodus ---------- */
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
 const curIdx=()=>S.seq.find(i=>!S.stops[i].done&&S.stops[i].lat!=null);
+const shownIdx=()=>{if(focusIdx!=null&&S.stops[focusIdx])return focusIdx;return curIdx()};
 function renderCur(P){
  const el=$('#cur');el.hidden=false;
- const i=curIdx(),total=S.stops.filter(s=>s.lat!=null).length,dn=S.stops.filter(s=>s.done).length;
+ if(focusIdx!=null&&!S.stops[focusIdx])focusIdx=null;
+ const nxt=curIdx(),i=shownIdx(),total=S.stops.filter(s=>s.lat!=null).length,dn=S.stops.filter(s=>s.done).length;
  const undo=S.last!=null&&S.stops[S.last]&&S.stops[S.last].done?`<button class="btn sm" data-c="undo">Rückgängig: ${esc(S.stops[S.last].name||S.stops[S.last].street)}</button>`:'';
- if(!total){el.innerHTML=`<div class="lbl">${S.stops.length} Stopps geladen</div><div class="big">${busy?'Adressen werden gesucht …':'Noch keine Adresse auf der Karte'}</div>`;return}
+ if(!total&&focusIdx==null){el.innerHTML=`<div class="lbl">${S.stops.length} Stopps geladen</div><div class="big">${busy?'Adressen werden gesucht …':'Noch keine Adresse auf der Karte'}</div>`;return}
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Tour erledigt</div><div class="sub">${undo}</div>`;return}
- const s=S.stops[i],eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
- el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div><div class="lbl">Stopp ${P.pos[i]} von ${total} · Listen-Nr. ${s.nr}${eta}</div>
-  <div class="big"><span class="tuete">Tüte ${P.pos[i]}</span>${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}</div>
+ const s=S.stops[i],foc=focusIdx!=null&&i!==nxt,eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
+ const fixed=FX[akey(s.street,s.zip,s.city)];
+ el.classList.toggle('focus',foc);
+ el.innerHTML=`<div class="rest"><b>Noch ca. ${fmtD(P.rest)}</b> bis zum letzten Stopp · fertig ca. ${fmtT(P.lastEnd)}</div>
+  ${foc?`<div class="fbar"><span>Ausgewählter Stopp</span><button class="btn sm" data-c="back">Zurück zum Nächsten</button></div>`:''}
+  <div class="lbl">${P.pos[i]?`Stopp ${P.pos[i]} von ${total} · `:''}Listen-Nr. ${s.nr}${eta}${s.done?' · erledigt':''}</div>
+  <div class="big">${P.pos[i]?`<span class="tuete">Tüte ${P.pos[i]}</span>`:''}${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}</div>
   ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
-  <div class="row"><a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>
-  <button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button></div>
-  <div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button><button class="btn sm" data-c="skip">Überspringen</button>${undo}</div>`;
+  <div class="row">${s.lat!=null?`<a class="btn pri" href="${esc(navUrl(s))}" target="_blank" rel="noopener">Navigieren</a>`:'<span></span>'}
+  ${s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
+  <div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button>${s.done?'':'<button class="btn sm" data-c="skip">Ans Ende</button>'}
+   ${foc&&!s.done?'<button class="btn sm" data-c="next">Als Nächstes anfahren</button>':''}
+   <button class="btn sm" data-c="up">Früher</button><button class="btn sm" data-c="down">Später</button>
+   <button class="btn sm" data-c="place">Position setzen</button>
+   ${fixed?'<button class="btn sm" data-c="unfix">Gemerkte Position löschen</button>':''}
+   ${s.g?'<button class="btn sm" data-c="ungroup">Aus Gruppe nehmen</button>':''}${undo}</div>`;
 }
+function moveTo(i,pos){const p=S.seq.indexOf(i);if(p<0)return;S.seq.splice(p,1);S.seq.splice(Math.max(0,Math.min(pos,S.seq.length)),0,i)}
 $('#cur').addEventListener('click',e=>{
- const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;
- if(c==='done'){const i=curIdx();if(i==null)return;const s=S.stops[i];s.done=true;s.doneAt=nowMin();S.last=i;save();render();lineSoon();
+ const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;const i=shownIdx();if(i==null&&c!=='undo')return;const s=i!=null?S.stops[i]:null;
+ if(c==='done'){s.done=true;s.doneAt=nowMin();S.last=i;focusIdx=null;selIdx=null;save();render();lineSoon();
   const n=curIdx();
   if(n!=null){const ns=S.stops[n];if(M)M.pan(ns.lat,ns.lng);
-   if(S.set.autoNav===true){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
-   else toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
+   if(S.set.autoNav===true){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+   toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
   else toast('Letzter Stopp geliefert – Tour erledigt');
  }
- else if(c==='place'){const i=curIdx();if(i!=null)startPlace(i)}
- else if(/^e[+-]\d+$/.test(c)){const i=curIdx();if(i!=null)eggChange(S.stops[i],c)}
+ else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
+ else if(c==='back'){focusIdx=null;selIdx=null;render();const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng)}
+ else if(c==='place'){startPlace(i)}
+ else if(/^e[+-]\d+$/.test(c)){eggChange(s,c)}
  else if(c==='eggs'){$('#cur').classList.toggle('eggs-open')}
- else if(c==='skip'){const i=curIdx();if(i==null)return;const p=S.seq.indexOf(i);S.seq.splice(p,1);
-  let at=S.seq.length;while(at>0&&S.stops[S.seq[at-1]].lat==null)at--;S.seq.splice(at,0,i);save();render();lineSoon();toast('Stopp ans Ende verschoben')}
- else if(c==='undo'){const s=S.stops[S.last];if(s){s.done=false;delete s.doneAt}S.last=null;save();render();lineSoon();toast('Rückgängig gemacht')}
+ else if(c==='skip'){S.seq.splice(S.seq.indexOf(i),1);let at=S.seq.length;while(at>0&&S.stops[S.seq[at-1]].lat==null)at--;S.seq.splice(at,0,i);focusIdx=null;selIdx=null;save();render();lineSoon();toast('Stopp ans Ende verschoben')}
+ else if(c==='next'){const n=curIdx();moveTo(i,n!=null?S.seq.indexOf(n):0);focusIdx=null;selIdx=null;save();render();lineSoon();toast('Wird als Nächstes angefahren')}
+ else if(c==='up'||c==='down'){const p=S.seq.indexOf(i),q=c==='up'?p-1:p+1;if(q>=0&&q<S.seq.length){[S.seq[p],S.seq[q]]=[S.seq[q],S.seq[p]];save();render();lineSoon()}}
+ else if(c==='ungroup'){s.g=0;save();render()}
+ else if(c==='unfix'){delete FX[akey(s.street,s.zip,s.city)];saveFX();s.geo='todo';s.lat=null;s.lng=null;save();render();geocodeAll();toast('Gemerkte Position gelöscht – suche neu')}
+ else if(c==='undo'){const u=S.stops[S.last];if(u){u.done=false;delete u.doneAt}S.last=null;save();render();lineSoon();toast('Rückgängig gemacht')}
 });
 $('#fAuto').onchange=e=>{S.set.autoNav=e.target.checked;save()};
 
@@ -657,7 +660,7 @@ $('#bSet').onclick=async()=>{
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{const stops=rowsToStops(parseCSV(decodeBuf(await f.arrayBuffer())));
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
-  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;
+  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
  }catch(err){toast('Datei konnte nicht gelesen werden')}};
 $('#bOpt').onclick=optimize;
@@ -689,7 +692,7 @@ $('#bExp').onclick=()=>{
  const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.note].map(q).join(';')})];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=(S.name||'Tour')+' Reihenfolge.csv';a.click();
 };
-let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);save();selIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
+let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);save();selIdx=null;focusIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
  b.dataset.c=1;b.textContent='Wirklich löschen?';clearTimeout(rstT);rstT=setTimeout(()=>{delete b.dataset.c;b.textContent='Tour löschen'},3000)};
 
 fillSet();render();initMap();
