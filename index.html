@@ -1117,7 +1117,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=46;
+const APP_V=47;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();

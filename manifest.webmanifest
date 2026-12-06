@@ -1,3 +1,3 @@
-{"name":"Tourplaner","short_name":"Tourplaner","start_url":"./","scope":"./","display":"standalone","orientation":"portrait",
+{"name":"Tourplaner","short_name":"Tourplaner","start_url":"./","scope":"./","display":"standalone","orientation":"any",
  "background_color":"#fff8e1","theme_color":"#eeeae2","lang":"de",
  "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
