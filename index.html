@@ -107,6 +107,27 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .eb:disabled{opacity:.35}
 .ceggs{display:none;margin-top:8px}.cur.eggs-open .ceggs{display:block}
 .fbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 8px;padding:6px 8px 6px 10px;border-radius:9px;background:#f7e9e1;color:#8a4a2c;font-weight:700;font-size:14px}
+.odo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.odo label{display:grid;gap:3px;font-size:12.5px;color:var(--mute)}.odo small{font-size:11px}
+.odo input{min-height:42px;font-size:16px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.stats{position:fixed;inset:0;z-index:975;background:#0008;display:grid;place-items:end center}
+.stats[hidden]{display:none}
+.sp{width:min(640px,100%);max-height:88dvh;overflow:auto;background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;padding:14px 14px 20px;box-shadow:0 -8px 30px #0005;animation:sup .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes sup{from{transform:translateY(40px);opacity:0}}
+@media(min-width:760px){.stats{place-items:center}.sp{border-radius:20px}}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sh b{flex:1;font-size:20px}
+.sh select{min-height:40px;font-size:16px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px}
+.stiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:360px){.stiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stiles .tile{background:var(--bg)}
+.sexp{width:100%;justify-content:center;margin:12px 0 8px;min-height:48px}.sexp svg{width:18px;height:18px}
+.slist{list-style:none;margin:0;padding:0}
+.slist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line)}
+.slist li.empty{display:block;color:var(--mute);text-align:center;padding:18px}
+.slist b{display:block;font-size:15px}.slist small{display:block;font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv{display:grid;justify-items:end;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sdel{min-width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font:inherit;cursor:pointer}
+.sdel.sure{background:#d93025;border-color:#d93025;color:#fff;padding:0 8px}
 .dtog{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#e6f4ea;color:var(--ggt);font-weight:700;font-size:14px;border-bottom:1px solid var(--line);cursor:pointer}
 .dlink{font-weight:600;text-decoration:underline}
 .fx{position:fixed;inset:0;pointer-events:none;z-index:980;overflow:hidden}
@@ -341,7 +362,14 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
 <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+   <button class="btn sm" id="bStats">Statistik</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+<div class="stats" id="stats" hidden role="dialog" aria-label="Statistik"><div class="sp">
+ <div class="sh"><b>Statistik</b><select id="sYear" aria-label="Jahr"></select><button class="btn sm" id="sClose">Schließen</button></div>
+ <div class="stiles" id="sTiles"></div>
+ <button class="btn pri sexp" id="sExp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>CSV für die Steuer exportieren</button>
+ <ol class="slist" id="sList"></ol>
+ <p class="hint">Gespeichert wird jede Tour, die mit „Tour starten“ begonnen und mit „Tour abschließen“ beendet wurde. Kilometer = berechnete Strecke von der Abfahrt (Bäckerei) bis zum letzten Stopp; Fahrzeit = von „Tour starten“ bis zum letzten „Geliefert“. Die Daten liegen nur auf diesem Gerät – bitte regelmäßig exportieren. Keine Steuerberatung.</p>
+</div></div>
 <div class="toast" id="toast"></div>
 <div class="upd" id="upd" hidden><span>Neue Version verfügbar</span><button class="btn sm pri" id="updb">Jetzt aktualisieren</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -849,7 +877,8 @@ function renderCur(P){
    <div class="pinfo"><span><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b> Strecke</span><span><b>${fmtD(P.dur)}</b> Fahrzeit</span><span>letzter Stopp ca. <b>${fmtT(P.lastEta??P.lastEnd)}</b></span>${eggs.length?`<span>🥚 <b>${eggTxt(eggs).join(' · ')}</b></span>`:''}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<span class="pk">${PAPER_SVG}<b>${z}× Zeitung</b></span>`:''})()}</div>
    <div class="ad">${dayRule()?esc(dayLabel())+' ':''}Stopps prüfen, optimieren und Tüten packen. Danach losfahren.</div>
    <div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>`;return}
- if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Danach ist die App bereit für die nächste Liste.</div>
+ if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Sie wird in der Statistik gespeichert, danach ist die App bereit für die nächste Liste.</div>
+   <div class="odo"><label>km-Stand bei Abfahrt <small>(optional)</small><input id="odoS" inputmode="numeric" autocomplete="off" value="${esc(S.odoS||'')}"></label><label>km-Stand am Ende <small>(optional)</small><input id="odoE" inputmode="numeric" autocomplete="off"></label></div>
    <div class="row"><button class="btn dark" data-c="finish">Ja, Tour abschließen</button><button class="btn" data-c="notyet">Noch nicht</button></div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],foc=focusIdx!=null&&i!==nxt,eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
 
@@ -972,7 +1001,7 @@ $('#cur').addEventListener('click',e=>{
   const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng);
   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
   toast('Gute Fahrt! Die Zeiten laufen ab jetzt mit.')}
- else if(c==='finish'){{const nS=S.stops.filter(x=>x.done).length,km=Math.round(plan().km/1000);if(!reduceMotion())saveFx(nS)}setMapShown(true);
+ else if(c==='finish'){recordTour();{const nS=S.stops.filter(x=>x.done).length,km=Math.round(plan().km/1000);if(!reduceMotion())saveFx(nS)}setMapShown(true);
   S.stops=[];S.seq=[];S.mat=null;S.last=null;S.startedAt=null;S.phase='empty';S.name='';focusIdx=null;selIdx=null;save();if(M)M.line(null);render();toast('Tour abgeschlossen – bis zum nächsten Mal!');clearUi();setTimeout(homeView,700)}
  else if(c==='notyet'){toast('Okay – du kannst die Tour später abschließen')}
  else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
@@ -1087,6 +1116,64 @@ document.addEventListener('visibilitychange',()=>{
  if(!S.stops.length){homeView();return}
  if(!busy)render()});
 window.addEventListener('pagehide',saveUi);
+/* ---------- Statistik (für die Steuer) ---------- */
+const STK='tourplaner.stats';
+const loadStats=()=>{try{return JSON.parse(localStorage.getItem(STK)||'[]')}catch(e){return[]}};
+const saveStats=a=>{try{localStorage.setItem(STK,JSON.stringify(a))}catch(e){}};
+const KM_SATZ=0.30;
+function recordTour(){
+ if(!S.startedAt&&S.startedAt!==0)return;
+ const dn=S.stops.map((s,i)=>[s,i]).filter(([s])=>s.done&&s.lat!=null&&s.doneAt!=null).sort((a,b)=>a[0].doneAt-b[0].doneAt);
+ if(!dn.length)return;
+ let m=0,prev='S';for(const[,i]of dn){m+=leg(prev,i).dist;prev=i}
+ const last=dn[dn.length-1][0];
+ const num=v=>{const x=parseInt(String(v||'').replace(/\D/g,''),10);return isNaN(x)?null:x};
+ const oS=num(($('#odoS')||{}).value),oE=num(($('#odoE')||{}).value);
+ const d=S.day?new Date(S.day):new Date();
+ const route=[];dn.forEach(([s])=>{const c=s.city||'';if(c&&route[route.length-1]!==c)route.push(c)});
+ const e={id:Date.now(),date:new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).toISOString(),start:S.startedAt,end:last.doneAt,
+  dur:Math.max(0,Math.round(((last.doneAt-S.startedAt)+1440)%1440)),stops:dn.length,km:Math.round(m/100)/10,
+  from:S.set.start||'',to:[last.street,[last.zip,last.city].filter(Boolean).join(' ')].filter(Boolean).join(', '),route:route.join(' – '),
+  src:S.mat&&S.mat.src==='osrm'?'Straße':'Schätzung',odoS:oS,odoE:oE};
+ const a=loadStats();a.push(e);saveStats(a);S.odoS='';
+}
+const dDE=iso=>{const d=new Date(iso);return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})};
+const wDE=iso=>new Date(iso).toLocaleDateString('de-DE',{weekday:'long'});
+const nDE=(v,dig=1)=>Number(v).toLocaleString('de-DE',{minimumFractionDigits:dig,maximumFractionDigits:dig});
+function statsYearList(a){const ys=[...new Set(a.map(e=>new Date(e.date).getFullYear()))].sort((x,y)=>y-x);const cy=new Date().getFullYear();if(!ys.includes(cy))ys.unshift(cy);return ys}
+function renderStats(){
+ const a=loadStats(),sel=$('#sYear');const ys=statsYearList(a);
+ const cur=+sel.value||ys[0];sel.innerHTML=ys.map(y=>`<option${y===cur?' selected':''}>${y}</option>`).join('');
+ const L=a.filter(e=>new Date(e.date).getFullYear()===cur).sort((x,y)=>new Date(y.date)-new Date(x.date)||y.id-x.id);
+ const km=L.reduce((s,e)=>s+(e.odoS!=null&&e.odoE!=null&&e.odoE>e.odoS?e.odoE-e.odoS:e.km),0),st=L.reduce((s,e)=>s+e.stops,0),mi=L.reduce((s,e)=>s+e.dur,0);
+ $('#sTiles').innerHTML=`<div class="tile"><b>${L.length}</b><small>Touren</small></div><div class="tile"><b>${st}</b><small>Stopps</small></div><div class="tile"><b>${nDE(km,0)} km</b><small>Kilometer</small></div><div class="tile"><b>${fmtD(mi*60)}</b><small>Fahrzeit</small></div>`;
+ $('#sList').innerHTML=L.length?L.map(e=>`<li data-id="${e.id}"><div><b>${esc(wDE(e.date))}, ${esc(dDE(e.date))}</b><small>${fmtT(e.start)}–${fmtT(e.end)} · ${esc(e.route||'')}</small></div><div class="sv"><span>${e.stops} Stopps</span><span>${nDE(e.odoS!=null&&e.odoE!=null&&e.odoE>e.odoS?e.odoE-e.odoS:e.km)} km</span><span>${fmtD(e.dur*60)}</span></div><button class="sdel" data-del="${e.id}" aria-label="Eintrag löschen">✕</button></li>`).join(''):'<li class="empty">Noch keine abgeschlossene Tour in diesem Jahr.</li>';
+}
+function exportStats(){
+ const y=+$('#sYear').value,a=loadStats().filter(e=>new Date(e.date).getFullYear()===y).sort((x,z)=>new Date(x.date)-new Date(z.date)||x.id-z.id);
+ if(!a.length){toast('Für dieses Jahr gibt es noch keine Touren');return}
+ const q=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const head=['Lfd. Nr.','Datum','Wochentag','Abfahrt','Ankunft letzter Stopp','Fahrzeit (hh:mm)','Fahrzeit (Minuten)','Startort','Fahrtziel (letzter Stopp)','Reiseroute (Orte)','Zweck der Fahrt','Anzahl Stopps','Gefahrene km (berechnet)','km-Stand Beginn','km-Stand Ende','Gefahrene km (laut Tacho)','km für Abrechnung','Fahrtkosten 0,30 €/km','Herkunft km'];
+ let sk=0,sm=0,ss=0,se=0;
+ const rows=a.map((e,n)=>{const tk=(e.odoS!=null&&e.odoE!=null&&e.odoE>e.odoS)?e.odoE-e.odoS:null,ak=tk??e.km;sk+=ak;sm+=e.dur;ss+=e.stops;se+=ak*KM_SATZ;
+  return[n+1,dDE(e.date),wDE(e.date),fmtT(e.start),fmtT(e.end),fmtD2(e.dur),e.dur,e.from,e.to,e.route,'Lieferfahrt (Auslieferung Backwaren)',e.stops,nDE(e.km),e.odoS??'',e.odoE??'',tk==null?'':nDE(tk,0),nDE(ak),nDE(ak*KM_SATZ,2),tk==null?'Routenberechnung ('+e.src+')':'Tacho']});
+ rows.push(['Summe','','','','',fmtD2(sm),sm,'','','','',ss,'','','','',nDE(sk),nDE(se,2),'']);
+ const csv='﻿'+[head,...rows].map(r=>r.map(q).join(';')).join('\r\n');
+ const b=new Blob([csv],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),l=document.createElement('a');
+ l.href=u;l.download=`Tourplaner Fahrten ${y}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+ toast(`${a.length} Touren exportiert`);
+}
+const fmtD2=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+$('#bStats').onclick=()=>{$('#mbar').hidden=true;$('#stats').hidden=false;renderStats()};
+$('#sClose').onclick=()=>{$('#stats').hidden=true};
+$('#sYear').onchange=renderStats;
+$('#sExp').onclick=exportStats;
+$('#stats').addEventListener('click',e=>{if(e.target.id==='stats'){$('#stats').hidden=true;return}
+ const d=e.target.closest('[data-del]');if(!d)return;
+ if(!d.dataset.c){d.dataset.c=1;d.textContent='Löschen?';d.classList.add('sure');setTimeout(()=>{if(d.isConnected){delete d.dataset.c;d.textContent='✕';d.classList.remove('sure')}},3000);return}
+ saveStats(loadStats().filter(x=>String(x.id)!==d.dataset.del));renderStats();toast('Eintrag gelöscht')});
+document.addEventListener('input',e=>{if(e.target.id==='odoS')S.odoS=e.target.value});
+
 /* ---------- Startansicht & letzter Stand ---------- */
 const UIK='tourplaner.ui';
 function homeView(){
@@ -1117,7 +1204,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=47;
+const APP_V=48;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
