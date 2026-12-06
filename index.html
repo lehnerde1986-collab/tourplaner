@@ -77,6 +77,13 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 .nm .egg{font-size:12px;padding:0 7px 0 5px;border-width:1px}.nm .egg i{font-size:13px}
 .note b{font-weight:700}.note b::before{content:' · ';font-weight:400}
 .egg{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:14px;padding:1px 9px 1px 6px;border-radius:999px;background:#fdf1c7;color:#6b4a10;border:1.5px solid #e6c463;white-space:nowrap}
+.paper{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:14px;padding:1px 9px 1px 5px;border-radius:999px;background:#e8f0fe;border:1.5px solid #8ab4f8;color:#174ea6;white-space:nowrap;margin-left:6px;vertical-align:1px}
+.paper svg{width:20px;height:16px;flex:none}
+.nm .paper{font-size:12px;padding:0 7px 0 4px;border-width:1px}.nm .paper svg{width:17px;height:13px}
+.big .paper{font-size:15px}
+.pz,.pk{display:inline-flex;align-items:center;gap:5px}.pz svg,.pk svg{width:22px;height:17px}
+.hs .pk svg{width:20px;height:16px}
+body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .egg.e10{background:#f3d27a;border-color:#c99a2e;color:#4d3407}
 .egg i{font-style:normal;font-size:17px;line-height:1}
 .cur .egg{font-size:17px;padding:5px 13px 5px 9px}.cur .egg i{font-size:20px}
@@ -263,7 +270,7 @@ ol{list-style:none;margin:0;padding:0}
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
 <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+   <button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="toast" id="toast"></div>
 <div class="upd" id="upd" hidden><span>Neue Version verfügbar</span><button class="btn sm pri" id="updb">Jetzt aktualisieren</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -311,15 +318,21 @@ function parseCSV(t){
 }
 const clean=s=>fixMoji(s).replace(/\s+/g,' ').replace(/\s+-/g,'-').replace(/-\s+/g,'-').trim();
 function eggParse(t){
+ let paper=0;
+ t=t.replace(/(^|[\s,;+&\/])(?:(\d+)\s*[x×*]?\s*)?(z|zeitung(?:en)?)(?=$|[\s,;+&\/.!])/gi,(m,pre,q)=>{paper+=(+q||1);return pre});
  const eggs=[];const rest=t.replace(/(?:(\d+)\s*[x×*]\s*)?(\d{1,2})\s*-?\s*er(?:\s*-?\s*(?:pack(?:ung)?|eier|karton))?\b/gi,(_,q,n)=>{for(let i=0;i<(+q||1);i++)eggs.push(+n);return ''})
   .replace(/\beier\b\s*:?/gi,'').replace(/^[\s,;:·+&-]+|[\s,;:·+&-]+$/g,'').replace(/\s{2,}/g,' ');
- return{eggs,rest:eggs.length?rest:t};
+ const r=(eggs.length||paper)?rest:t;
+ return{eggs,paper,rest:r.replace(/^[\s,;:·+&-]+|[\s,;:·+&-]+$/g,'')};
 }
 function eggEditor(s,att){const cnt=n=>(s.eggs||[]).filter(x=>x===n).length;
- return `<div class="eggedit">${att==='data-c'?`<button class="btn sm eclose" data-c="eggs">Fertig</button>`:''}${[6,10].map(n=>`<div class="eg"><span>🥚 ${n}er</span><button class="eb" ${att}="e-${n}" aria-label="${n}er weniger" ${cnt(n)?'':'disabled'}>−</button><b>${cnt(n)}</b><button class="eb" ${att}="e+${n}" aria-label="${n}er mehr">+</button></div>`).join('')}</div>`}
-function eggChange(s,code){const n=+code.slice(2);s.eggs=s.eggs||[];
+ return `<div class="eggedit">${att==='data-c'?`<button class="btn sm eclose" data-c="eggs">Fertig</button>`:''}${[6,10].map(n=>`<div class="eg"><span>🥚 ${n}er</span><button class="eb" ${att}="e-${n}" aria-label="${n}er weniger" ${cnt(n)?'':'disabled'}>−</button><b>${cnt(n)}</b><button class="eb" ${att}="e+${n}" aria-label="${n}er mehr">+</button></div>`).join('')}<div class="eg"><span class="pz">${PAPER_SVG}Zeitung</span><button class="eb" ${att}="p-" aria-label="Zeitung weniger" ${s.paper?'':'disabled'}>−</button><b>${s.paper||0}</b><button class="eb" ${att}="p+" aria-label="Zeitung mehr">+</button></div></div>`}
+function eggChange(s,code){if(code[0]==='p'){s.paper=Math.max(0,(s.paper||0)+(code[1]==='+'?1:-1));save();render();toast(s.paper?`Zeitung: ${s.paper}`:'Keine Zeitung mehr bei diesem Stopp');return}
+ const n=+code.slice(2);s.eggs=s.eggs||[];
  if(code[1]==='+')s.eggs.push(n);else{const k=s.eggs.indexOf(n);if(k>=0)s.eggs.splice(k,1)}
  save();render();toast(s.eggs.length?`Eier: ${eggTxt(s.eggs).join(' + ')}`:'Keine Eier mehr bei diesem Stopp')}
+const PAPER_SVG='<svg viewBox="0 0 26 20" aria-hidden="true"><rect x="1" y="2" width="19" height="16" rx="2.2" fill="#fff" stroke="#3c4043" stroke-width="1.4"/><path d="M20 5.5h3.2a.9.9 0 0 1 .9.9V16a2 2 0 0 1-2 2h-1.6" fill="#e8eaed" stroke="#3c4043" stroke-width="1.4"/><rect x="4" y="5" width="7.5" height="5.2" rx="1" fill="#1a73e8"/><path d="M14 6h3.5M14 9h3.5M4 13h13.5M4 15.6h10" stroke="#80868b" stroke-width="1.3" stroke-linecap="round"/></svg>';
+function paperInline(n){return n?`<span class="paper">${PAPER_SVG}${n>1?n+'× ':''}Zeitung</span>`:''}
 function eggInline(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);
  return Object.keys(c).sort((a,b)=>a-b).map(n=>`<span class="egg ${+n>=10?'e10':''}"><i>🥚</i>${c[n]>1?c[n]+'× ':''}${+n}er</span>`).join('')}
 function addrNote(s){return `<div class="note">${esc(addr(s))}${s.note?`<b>${esc(s.note)}</b>`:''}</div>`}
@@ -353,14 +366,14 @@ function rowsToStops(rows){
  if(iS>=0&&!/\d{5}/.test(rows[0].join(' '))){
   start=1;m={num:find(/^(hausnummer|hausnr|nr\.?)$/),id:find(/^(id|nummer|#)$/),name:(()=>{const n=find(/^(name|kunde|kundenname|empf(ä|ae)nger)$/);if(n>=0)return n;const vn=find(/vorname/),nn=find(/nachname/);if(vn>=0||nn>=0)return[vn,nn].filter(x=>x>=0);return find(/name/)})(),street:iS,zip:find(/plz|zip|postleitzahl|postal/),city:find(/^(ort|stadt|city)|ortschaft/),note:find(/notiz|hinweis|bemerkung|note|info/),x:[]};
  }
- if(start===1){const ie=find(/eier|egg/);if(ie>=0)m.x=[ie]}
+ if(start===1){m.x=[find(/eier|egg/),find(/zeitung/)].filter(i=>i>=0)}
  const g=(r,i)=>Array.isArray(i)?i.map(j=>g(r,j)).filter(Boolean).join(' '):(i>=0&&i<r.length?clean(r[i]):'');
  return rows.slice(start).map((r,k)=>{
   const extra=m.x.filter(i=>i<r.length);
-  const eggs=[],parts=[];
-  for(const t of [g(r,m.note),...extra.map(i=>g(r,i))]){if(!t)continue;const e=eggParse(t);eggs.push(...e.eggs);if(e.rest)parts.push(e.rest)}
+  const eggs=[],parts=[];let paper=0;
+  for(const t of [g(r,m.note),...extra.map(i=>g(r,i))]){if(!t)continue;const e=eggParse(t);eggs.push(...e.eggs);paper+=e.paper;if(e.rest)parts.push(e.rest)}
   return{id:g(r,m.id)||String(k+1),name:g(r,m.name),street:[g(r,m.street),m.num>=0?g(r,m.num):''].filter(Boolean).join(' '),zip:g(r,m.zip),city:g(r,m.city),
-  note:parts.join(' · '),eggs,nr:k+1,lat:null,lng:null,geo:'todo',g:0,done:false}})
+  note:parts.join(' · '),eggs,paper,nr:k+1,lat:null,lng:null,geo:'todo',g:0,done:false}})
   .filter(s=>s.street||s.city);
 }
 //#parse-end
@@ -635,7 +648,7 @@ function stopRow(i,P){
  const eta=P.eta[i]!=null?fmtT(P.eta[i]):s.done?'erledigt'+(s.doneAt!=null?' '+fmtT(s.doneAt):''):'';
  return `<li class="st ${s.done?'done':''} ${open?'sel':''}" data-i="${i}">
   <div class="num" style="--c:${c}">${s.lat==null?'!':esc(P.pos[i]??'')}</div>
-  <div><div class="tl"><span class="nm">${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
+  <div><div class="tl"><span class="nm">${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}${paperInline(s.paper)}${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
   ${addrNote(s)}${warn}</div></li>`;
 }
 function render(){
@@ -648,7 +661,7 @@ function render(){
   <div class="k"><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b><small>${P.fromDone?'Rest-km':'Strecke'}</small></div>
   <div class="k"><b>${fmtD(P.rest)}</b><small>Restzeit</small></div>
   <div class="k"><b>${fmtT(P.end)}</b><small>Ende ca.</small></div>
-  ${(()=>{const all=S.stops.flatMap(s=>s.eggs||[]);return all.length?`<div class="k"><b>🥚 ${eggTxt(all).join(' · ')}</b><small>Eier</small></div>`:''})()}
+  ${(()=>{const all=S.stops.flatMap(s=>s.eggs||[]);return all.length?`<div class="k"><b>🥚 ${eggTxt(all).join(' · ')}</b><small>Eier</small></div>`:''})()}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<div class="k"><b class="pk">${PAPER_SVG}${z}</b><small>Zeitung</small></div>`:''})()}
 `
   :'';
  if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>CSV laden</b>Die Datei braucht pro Zeile mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers(P);return}
@@ -695,7 +708,7 @@ function renderCur(P){
   const eggs=S.stops.flatMap(s=>s.eggs||[]);
   el.innerHTML=`<div class="lbl">Planung · ${total} Stopps${S.mat?'':' · noch nicht optimiert'}</div>
    <div class="big">Tour bereit?</div>
-   <div class="pinfo"><span><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b> Strecke</span><span><b>${fmtD(P.dur)}</b> Fahrzeit</span><span>letzter Stopp ca. <b>${fmtT(P.lastEta??P.lastEnd)}</b></span>${eggs.length?`<span>🥚 <b>${eggTxt(eggs).join(' · ')}</b></span>`:''}</div>
+   <div class="pinfo"><span><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b> Strecke</span><span><b>${fmtD(P.dur)}</b> Fahrzeit</span><span>letzter Stopp ca. <b>${fmtT(P.lastEta??P.lastEnd)}</b></span>${eggs.length?`<span>🥚 <b>${eggTxt(eggs).join(' · ')}</b></span>`:''}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<span class="pk">${PAPER_SVG}<b>${z}× Zeitung</b></span>`:''})()}</div>
    <div class="ad">Stopps prüfen, einkreisen, optimieren und Tüten packen. Danach losfahren.</div>
    <div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>`;return}
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Danach ist die App bereit für die nächste Liste.</div>
@@ -707,25 +720,25 @@ function renderCur(P){
  el.innerHTML=`${running()?`<div class="tiles"><div class="tile"><b>${openN}</b><small>${openN===1?'Stopp offen':'Stopps offen'}</small></div><div class="tile"><b>${fmtT(P.lastEta??P.lastEnd)}</b><small>am letzten Stopp</small></div><div class="tile"><b>${fmtD(P.rest)}</b><small>Restzeit</small></div><div class="tile"><b>${Math.round(P.km/1000)} km</b><small>Reststrecke</small></div></div>`:`<div class="rest"><b>Planung</b> · Tour noch nicht gestartet</div>`}
   ${foc?`<div class="fbar"><span>Ausgewählter Stopp</span><button class="btn sm" data-c="back">Zurück zum Nächsten</button></div>`:''}
   <div class="lbl">${P.pos[i]?`Stopp ${P.pos[i]} von ${total} · `:''}Listen-Nr. ${s.nr}${eta}${s.done?' · erledigt':''}</div>
-  <div class="big">${P.pos[i]?`<span class="tuete">Tüte ${P.pos[i]}</span>`:''}${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}</div>
+  <div class="big">${P.pos[i]?`<span class="tuete">Tüte ${P.pos[i]}</span>`:''}${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}${paperInline(s.paper)}</div>
   ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row">${s.lat!=null?`<a class="btn pri navb" href="${esc(navUrl(s))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>Navigieren</a>`:'<span></span>'}
   ${!running()?'<button class="btn" data-c="back">Fertig</button>':s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
-  ${running()?(undo?`<div class="sub">${undo}</div>`:''):`<div class="sub"><button class="btn sm" data-c="eggs">Eier ändern</button><button class="btn sm" data-c="place">Position setzen</button>${undo}</div>`}`;
+  ${running()?(undo?`<div class="sub">${undo}</div>`:''):`<div class="sub"><button class="btn sm" data-c="eggs">Eier / Zeitung</button><button class="btn sm" data-c="place">Position setzen</button>${undo}</div>`}`;
 }
 let animating=false;
 const reduceMotion=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
 const FX_ROLL='<svg viewBox="0 0 26 20"><ellipse cx="13" cy="12" rx="12" ry="7.5" fill="#a8622a"/><ellipse cx="13" cy="10" rx="10.5" ry="6" fill="#d6914c"/><path d="M7.5 7.5c3.5 2.4 7.5 2.4 11 0" stroke="#8a4f1c" stroke-width="1.7" fill="none" stroke-linecap="round"/><ellipse cx="9" cy="8" rx="2.2" ry="1" fill="#f0c088" opacity=".8"/></svg>';
 const FX_WHEAT='<svg viewBox="0 0 20 28"><path d="M10 27V10" stroke="#b98a2a" stroke-width="1.6" stroke-linecap="round"/><g fill="#e2b24c"><ellipse cx="10" cy="5" rx="2.6" ry="4.2"/><ellipse cx="6.6" cy="10.5" rx="2.3" ry="3.7" transform="rotate(-32 6.6 10.5)"/><ellipse cx="13.4" cy="10.5" rx="2.3" ry="3.7" transform="rotate(32 13.4 10.5)"/><ellipse cx="6.6" cy="16" rx="2.3" ry="3.7" transform="rotate(-32 6.6 16)"/><ellipse cx="13.4" cy="16" rx="2.3" ry="3.7" transform="rotate(32 13.4 16)"/></g></svg>';
 const FX_EGG='<svg viewBox="0 0 20 24"><path d="M10 1.5C5.4 1.5 2.5 9 2.5 14a7.5 7.5 0 0 0 15 0c0-5-2.9-12.5-7.5-12.5Z" fill="#f7ead4" stroke="#d6bb8e" stroke-width="1.2"/><ellipse cx="7.2" cy="9" rx="1.6" ry="2.6" fill="#fff" opacity=".8"/></svg>';
-function burst(btn,egg,big){
+function burst(btn,egg,big,paper){
  const L=document.createElement('div');L.className='fx';document.body.appendChild(L);
  const r=btn?btn.getBoundingClientRect():{left:innerWidth/2-1,top:innerHeight*.4,width:2,height:2};
  const cx=r.left+r.width/2,cy=r.top+r.height/2,N=big?26:11;
  for(let k=0;k<N;k++){
   const d=document.createElement('div');const pick=k%5;
   d.className='crumb'+(pick===4?' dot':'');
-  d.innerHTML=pick===4?'':(egg&&k%4===1?FX_EGG:(pick%2?FX_WHEAT:FX_ROLL));
+  d.innerHTML=pick===4?'':(paper&&k%4===3?PAPER_SVG:(egg&&k%4===1?FX_EGG:(pick%2?FX_WHEAT:FX_ROLL)));
   const ang=(-90+(Math.random()*150-75))*Math.PI/180,dist=(big?110:60)+Math.random()*(big?140:70);
   d.style.left=cx+'px';d.style.top=cy+'px';
   d.style.setProperty('--dx',(Math.cos(ang)*dist).toFixed(1)+'px');
@@ -789,7 +802,7 @@ $('#cur').addEventListener('click',e=>{
   if(reduceMotion()){finish();return}
   animating=true;
   b.classList.add('ok');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert!';
-  burst(b,(s.eggs||[]).length>0,false);
+  burst(b,(s.eggs||[]).length>0,false,!!s.paper);
   setTimeout(()=>$('#cur').classList.add('out'),330);
   setTimeout(()=>{$('#cur').classList.remove('out');finish()},640);
  }
@@ -803,7 +816,7 @@ $('#cur').addEventListener('click',e=>{
  else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
  else if(c==='back'){focusIdx=null;selIdx=null;render();const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng)}
  else if(c==='place'){startPlace(i)}
- else if(/^e[+-]\d+$/.test(c)){eggChange(s,c)}
+ else if(/^(e[+-]\d+|p[+-])$/.test(c)){eggChange(s,c)}
  else if(c==='eggs'){$('#cur').classList.toggle('eggs-open')}
  else if(c==='unfix'){delete FX[akey(s.street,s.zip,s.city)];saveFX();s.geo='todo';s.lat=null;s.lng=null;save();render();geocodeAll();toast('Gemerkte Position gelöscht – suche neu')}
  else if(c==='undo'){const u=S.stops[S.last];if(u){u.done=false;delete u.doneAt}S.last=null;save();render();lineSoon();toast('Rückgängig gemacht')}
@@ -893,7 +906,7 @@ $('#bMenu').onclick=()=>{$('#bPlan').textContent=running()?'Zurück zur Planung'
 $('#mok').onclick=()=>{$('#mbar').hidden=true};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.note].map(q).join(';')})];
+ const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Zeitung;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.paper||'',s.note].map(q).join(';')})];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=(S.name||'Tour')+' Reihenfolge.csv';a.click();
 };
 let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);S.phase='empty';save();selIdx=null;focusIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
@@ -903,7 +916,7 @@ fillSet();render();initMap();
 setInterval(()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy&&!animating&&placing==null&&!lz.classList.contains('on'))render()},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy)render()});
 /* ---------- Schnelle Updates ---------- */
-const APP_V=31;
+const APP_V=32;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
