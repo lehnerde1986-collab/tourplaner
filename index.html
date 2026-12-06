@@ -50,6 +50,11 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 .btn.pri:active{background:var(--gbd)}
 .btn.dark{background:var(--gg);border-color:var(--gg);color:#fff}
 .btn.dark:active{background:var(--ggd)}
+.btn.optok{background:#e6f4ea;border-color:#81c995;color:#137333}
+.btn.justopt{animation:optpop .9s cubic-bezier(.3,1.6,.5,1)}
+@keyframes optpop{0%{transform:scale(1);box-shadow:0 0 0 0 #34a85380}35%{transform:scale(1.08)}100%{transform:scale(1);box-shadow:0 0 0 16px #34a85300}}
+.okb{display:inline-block;padding:1px 8px;border-radius:999px;background:#e6f4ea;color:#137333;font-weight:700}
+.nob{display:inline-block;padding:1px 8px;border-radius:999px;background:#fef7e0;color:#8a5a00;font-weight:700}
 .btn.gy{background:#f9ab00;border-color:#f9ab00;color:#3b2a00}.btn.gy:active{background:#e8a000}
 .btn.gr{background:#d93025;border-color:#d93025;color:#fff}.btn.gr:active{background:#b3261e}
 .btn.sm{min-height:38px;padding:0 11px;font-size:14px}
@@ -297,7 +302,7 @@ ol{list-style:none;margin:0;padding:0}
   <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
   <button class="btn gy" id="bLasso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4c5 0 9 2.5 9 6s-4 6-9 6-9-2.5-9-6 4-6 9-6Z" stroke-dasharray="3 3"/><path d="M8 16c0 2 1 4 3 4"/></svg>Einkreisen</button>
   <button class="btn gr" id="bMap" aria-label="Karte ein- oder ausblenden" title="Karte ein/aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg><span id="bMapT">Karte aus</span></button>
-  <button class="btn dark" id="bOpt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/></svg>Optimieren</button>
+  <button class="btn dark" id="bOpt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/></svg><span id="bOptT">Optimieren</span></button>
  </div>
  <div class="side" id="side">
   <div class="cur" id="cur" hidden></div>
@@ -622,6 +627,12 @@ function dayLabel(){const wd=tourDay();if(wd==null)return 'Tourtag nicht erkannt
  const n=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][wd],r=dayRule();
  return r?`${n}stour: ${r.ort} kommt beim Optimieren automatisch ${r.pos==='end'?'zum Schluss':'zuerst'}.`:`${n}stour: keine Ortsregel.`}
 
+/* Automatisch optimieren nach CSV-Import, wenn ein Endziel gepflegt ist */
+function autoOptOk(){
+ if(S.set.endMode==='start')return true;
+ if(S.set.endMode==='addr'&&S.set.end&&S.set.endPos)return true;
+ const r=dayRule();return !!(r&&r.pos==='end');
+}
 /* ---------- Optimierung ---------- */
 function solve(D,n,grp,end){ // Knoten 0 = Start, 1..n = Stopps, end = Index oder null
  const gs=[...new Set(Array.from({length:n},(_,i)=>grp(i+1)))].sort((a,b)=>a-b);
@@ -641,7 +652,11 @@ function solve(D,n,grp,end){ // Knoten 0 = Start, 1..n = Stopps, end = Index ode
   if(Date.now()-t0>2500)break}
  return seq;
 }
-async function optimize(){
+function optSig(){return JSON.stringify([S.seq,S.stops.map(s=>[s.lat==null?0:+(+s.lat).toFixed(5),s.lng==null?0:+(+s.lng).toFixed(5),s.g||0]),S.set.endMode,S.set.endPos&&S.set.endPos.lat,S.set.startPos&&S.set.startPos.lat])}
+const isOpt=()=>!!S.optSig&&S.optSig===optSig();
+function optUi(){const b=$('#bOpt');if(!b)return;const ok=S.stops.length&&isOpt();b.classList.toggle('optok',!!ok);$('#bOptT').textContent=ok?'Optimiert':'Optimieren';
+ const ic=b.querySelector('svg');if(ic)ic.innerHTML=ok?'<path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>':'<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/>'}
+async function optimize(auto){
  if(busy){toast('Einen Moment – Adressen werden noch gesucht');return}
  if(!S.stops.length){toast('Erst eine CSV laden');return}
  if(S.stops.some(s=>s.geo==='todo')){await geocodeAll()}
@@ -664,7 +679,9 @@ async function optimize(){
   S.seq=[...done,...sq.map(k=>act[k-1]),...nop];
   save();render();await drawLine();fit(true);
   const rn=ruleN?` · ${rule.ort} ${rule.pos==='end'?'am Ende':'am Anfang'}`:'';
-  toast(S.mat.src==='osrm'?'Route optimiert'+rn:`Fahrzeiten-Dienst nicht erreichbar (${routeErr||'unbekannt'}) – Reihenfolge nach Luftlinie geschätzt${rn}`);
+  S.optSig=optSig();save();render();
+  {const b=$('#bOpt');if(b&&!reduceMotion()){b.classList.remove('justopt');void b.offsetWidth;b.classList.add('justopt');setTimeout(()=>b.classList.remove('justopt'),1300)}}
+  toast(S.mat.src==='osrm'?(auto===true?'✓ Route automatisch optimiert':'✓ Route optimiert')+rn:`Fahrzeiten-Dienst nicht erreichbar (${routeErr||'unbekannt'}) – Reihenfolge nach Luftlinie geschätzt${rn}`);
  }finally{busy=false;prog(false)}
 }
 
@@ -765,7 +782,7 @@ function render(){
   ${(()=>{const all=S.stops.flatMap(s=>s.eggs||[]);return all.length?`<div class="k"><b>🥚 ${eggTxt(all).join(' · ')}</b><small>Eier</small></div>`:''})()}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<div class="k"><b class="pk">${PAPER_SVG}${z}</b><small>Zeitung</small></div>`:''})()}
 `
   :'';
- if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>CSV laden</b>Die Datei braucht pro Zeile mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers(P);return}
+ if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>CSV laden</b>Die Datei braucht pro Zeile mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers(P);optUi();return}
  const routed=S.seq.filter(i=>S.stops[i].lat!=null),nop=S.seq.filter(i=>S.stops[i].lat==null);
  let h=`<li class="st fix startrow"><div class="num">S</div><div><div class="tl"><span class="nm">Start${P.live?' (jetzt)':''}</span><span class="eta">${fmtT(P.start)}</span></div><div class="ad">${esc(S.set.start)}</div></div></li>`;
  const dn=routed.filter(i=>S.stops[i].done),op=routed.filter(i=>!S.stops[i].done);
@@ -774,7 +791,7 @@ function render(){
  h+=op.filter(i=>i!==inCard).map(i=>stopRow(i,P)).join('');
  if(S.set.endMode!=='last')h+=`<li class="st fix"><div class="num">Z</div><div><div class="tl"><span class="nm">Ziel</span><span class="eta">${fmtT(P.end)}</span></div><div class="ad">${esc(S.set.endMode==='start'?S.set.start:S.set.end)}</div></div></li>`;
  if(nop.length)h+='<li class="sec">Ohne Position</li>'+nop.map(i=>stopRow(i,P)).join('');
- $('#list').innerHTML=h;drawMarkers(P);renderCur(P);
+ $('#list').innerHTML=h;drawMarkers(P);renderCur(P);optUi();
 }
 let focusIdx=null;
 function select(i,fromMap){
@@ -807,7 +824,7 @@ function renderCur(P){
  el.classList.remove('focus');
  if(!running()&&focusIdx==null){
   const eggs=S.stops.flatMap(s=>s.eggs||[]);
-  el.innerHTML=`<div class="lbl">Planung · ${total} Stopps${S.mat?'':' · noch nicht optimiert'}</div>
+  el.innerHTML=`<div class="lbl">Planung · ${total} Stopps · ${isOpt()?'<span class="okb">✓ Route optimiert</span>':'<span class="nob">noch nicht optimiert</span>'}</div>
    <div class="big">Tour bereit?</div>
    <div class="pinfo"><span><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b> Strecke</span><span><b>${fmtD(P.dur)}</b> Fahrzeit</span><span>letzter Stopp ca. <b>${fmtT(P.lastEta??P.lastEnd)}</b></span>${eggs.length?`<span>🥚 <b>${eggTxt(eggs).join(' · ')}</b></span>`:''}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<span class="pk">${PAPER_SVG}<b>${z}× Zeitung</b></span>`:''})()}</div>
    <div class="ad">${dayRule()?esc(dayLabel())+' ':''}Stopps prüfen, optimieren und Tüten packen. Danach losfahren.</div>
@@ -998,8 +1015,9 @@ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
   S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);clearUi();S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
+  if(autoOptOk()){await optimize(true)}else setTimeout(()=>toast('Kein Endziel eingestellt – tippe auf „Optimieren“'),3000);
  }catch(err){toast('Datei konnte nicht gelesen werden')}};
-$('#bOpt').onclick=optimize;
+$('#bOpt').onclick=()=>optimize(false);
 $('#bPlan').onclick=()=>{if(!S.stops.length)return;S.phase=running()?'plan':'run';if(running()&&S.startedAt==null)S.startedAt=nowMin();save();render();$('#mbar').hidden=true;toast(running()?'Auslieferung fortgesetzt':'Zurück in der Planung – deine Haken bleiben erhalten')};
 function setMapShown(on){if(!on)userMoved=false;document.body.classList.toggle('nomap',!on);$('#bMapT').textContent=on?'Karte aus':'Karte an';try{localStorage.setItem('tourplaner.nomap',on?'':'1')}catch(e){}if(on&&M&&M.resize)setTimeout(()=>{M.resize();if(!userMoved)fit();if(lineDirty)drawLine()},200);meWatch(on)}
 try{if(localStorage.getItem('tourplaner.nomap')==='1')setMapShown(false)}catch(e){}
@@ -1077,7 +1095,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=43;
+const APP_V=44;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
