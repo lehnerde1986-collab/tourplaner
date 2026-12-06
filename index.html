@@ -282,6 +282,9 @@ ol{list-style:none;margin:0;padding:0}
      <select id="fEndMode"><option value="last">beim letzten Stopp</option><option value="start">zurück zum Start</option><option value="addr">an eigener Adresse</option></select></label>
     <label id="lEnd">Zieladresse<input id="fEnd" autocomplete="off"></label>
     <div class="row2"><label>Abfahrt (leer = jetzt)<input type="time" id="fTime"></label><label>Minuten pro Stopp<input type="number" id="fSvc" min="0" max="30" step="0.5" inputmode="decimal"></label></div>
+    <div class="row2"><label>Tourtag<select id="fDay"><option value="auto">automatisch erkennen</option><option value="6">Samstag</option><option value="0">Sonntag</option><option value="x">ohne Regel</option></select></label><span></span></div>
+    <div class="row2"><label>Samstag: zum Schluss anfahren<input id="fSat" autocomplete="off" placeholder="Ort (leer = aus)"></label><label>Sonntag: zuerst anfahren<input id="fSun" autocomplete="off" placeholder="Ort (leer = aus)"></label></div>
+    <p class="hint" id="dayst"></p>
     <label class="chk"><input type="checkbox" id="fAuto">Nach „Geliefert“ direkt zum nächsten Stopp navigieren</label>
     <button class="btn" id="bSet">Übernehmen</button>
     <label>Google-Maps-Schlüssel<input id="fKey" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="AIza…"></label>
@@ -571,6 +574,25 @@ async function matrix(keys){
  return{keys:keys.map(String),dur,dist,src:'luft'};
 }
 
+/* ---------- Tourtag-Regel: Samstag endet in Gönningen, Sonntag beginnt dort ---------- */
+function tourDay(){
+ const m=S.set.day||'auto';if(m!=='auto')return m==='x'?null:+m;
+ if(S.tourDate){const d=new Date(S.tourDate);if(!isNaN(d))return d.getDay()}
+ return null}
+function detectTourDate(fname){
+ const m=String(fname||'').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+ if(m)return new Date(+m[3],+m[2]-1,+m[1]).toISOString();
+ const d=new Date();if(d.getHours()>=12)d.setDate(d.getDate()+1);return d.toISOString()}
+const satOrt=()=>S.set.satOrt==null?'Gönningen':S.set.satOrt;
+const sunOrt=()=>S.set.sunOrt==null?'Gönningen':S.set.sunOrt;
+function dayRule(){const wd=tourDay();
+ if(wd===6&&satOrt().trim())return{pos:'end',ort:satOrt().trim()};
+ if(wd===0&&sunOrt().trim())return{pos:'start',ort:sunOrt().trim()};
+ return null}
+function dayLabel(){const wd=tourDay();if(wd==null)return 'Tourtag nicht erkannt – keine Ortsregel aktiv.';
+ const n=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][wd],r=dayRule();
+ return r?`${n}stour: ${r.ort} kommt beim Optimieren automatisch ${r.pos==='end'?'zum Schluss':'zuerst'}.`:`${n}stour: keine Ortsregel.`}
+
 /* ---------- Optimierung ---------- */
 function solve(D,n,grp,end){ // Knoten 0 = Start, 1..n = Stopps, end = Index oder null
  const gs=[...new Set(Array.from({length:n},(_,i)=>grp(i+1)))].sort((a,b)=>a-b);
@@ -604,10 +626,16 @@ async function optimize(){
   S.mat=await matrix(keys);
   prog(true,'Optimiere Reihenfolge …',0.7);await sleep(30);
   const end=S.set.endMode==='last'?null:S.set.endMode==='start'?0:keys.length-1;
-  const sq=solve(S.mat.dur,act.length,k=>S.stops[act[k-1]].g||1e9,end);
+  const rule=dayRule(),manual=act.some(i=>S.stops[i].g);
+  const orts=rule?rule.ort.toLowerCase().split(/[,;]/).map(x=>x.trim()).filter(Boolean):[];
+  const inOrt=s=>{const c=String(s.city||'').toLowerCase();return orts.some(o=>c.includes(o))};
+  const grp=k=>{const s=S.stops[act[k-1]];if(s.g)return s.g;if(!manual&&rule&&inOrt(s))return rule.pos==='start'?0.5:2e9;return 1e9};
+  const sq=solve(S.mat.dur,act.length,grp,end);
+  const ruleN=(!manual&&rule)?act.filter(i=>inOrt(S.stops[i])).length:0;
   S.seq=[...done,...sq.map(k=>act[k-1]),...nop];
   save();render();await drawLine();fit(true);
-  toast(S.mat.src==='osrm'?'Route optimiert – Reihenfolge neu sortiert':`Fahrzeiten-Dienst nicht erreichbar (${routeErr||'unbekannt'}) – Reihenfolge nach Luftlinie geschätzt`);
+  const rn=ruleN?` · ${rule.ort} ${rule.pos==='end'?'am Ende':'am Anfang'}`:'';
+  toast(S.mat.src==='osrm'?'Route optimiert'+rn:`Fahrzeiten-Dienst nicht erreichbar (${routeErr||'unbekannt'}) – Reihenfolge nach Luftlinie geschätzt${rn}`);
  }finally{busy=false;prog(false)}
 }
 
@@ -753,7 +781,7 @@ function renderCur(P){
   el.innerHTML=`<div class="lbl">Planung · ${total} Stopps${S.mat?'':' · noch nicht optimiert'}</div>
    <div class="big">Tour bereit?</div>
    <div class="pinfo"><span><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b> Strecke</span><span><b>${fmtD(P.dur)}</b> Fahrzeit</span><span>letzter Stopp ca. <b>${fmtT(P.lastEta??P.lastEnd)}</b></span>${eggs.length?`<span>🥚 <b>${eggTxt(eggs).join(' · ')}</b></span>`:''}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<span class="pk">${PAPER_SVG}<b>${z}× Zeitung</b></span>`:''})()}</div>
-   <div class="ad">Stopps prüfen, einkreisen, optimieren und Tüten packen. Danach losfahren.</div>
+   <div class="ad">${dayRule()?esc(dayLabel())+' ':''}Stopps prüfen, optimieren und Tüten packen. Danach losfahren.</div>
    <div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>`;return}
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Danach ist die App bereit für die nächste Liste.</div>
    <div class="row"><button class="btn dark" data-c="finish">Ja, Tour abschließen</button><button class="btn" data-c="notyet">Noch nicht</button></div><div class="sub">${undo}</div>`;return}
@@ -921,20 +949,23 @@ $('#lok').onclick=()=>{lassoMode(false);toast('Gruppen gesetzt – jetzt „Opti
 $('#lclr').onclick=()=>{S.stops.forEach(s=>s.g=0);save();render();$('#lg').textContent=1;toast('Gruppen gelöscht')};
 
 /* ---------- Einstellungen, Import, Menü ---------- */
-function fillSet(){$('#fKey').value=GKEY_V;$('#keyst').textContent=M?(M.kind==='google'?'Google Maps ist aktiv.':(GKEY_V?(GFAIL===GKEY_V?'Google hat den Schlüssel abgelehnt – freie Karte aktiv.':'Google Maps nicht erreichbar – freie Karte aktiv.'):'Ohne Schlüssel wird die freie Karte genutzt.')):'';$('#fAuto').checked=S.set.autoNav===true;$('#fStart').value=S.set.start||'';$('#fEnd').value=S.set.end||'';$('#fEndMode').value=S.set.endMode;$('#fTime').value=S.set.time;$('#fSvc').value=S.set.svc;$('#lEnd').hidden=S.set.endMode!=='addr'}
+function fillSet(){$('#fDay').value=S.set.day||'auto';$('#fSat').value=satOrt();$('#fSun').value=sunOrt();$('#dayst').textContent=dayLabel();$('#fKey').value=GKEY_V;$('#keyst').textContent=M?(M.kind==='google'?'Google Maps ist aktiv.':(GKEY_V?(GFAIL===GKEY_V?'Google hat den Schlüssel abgelehnt – freie Karte aktiv.':'Google Maps nicht erreichbar – freie Karte aktiv.'):'Ohne Schlüssel wird die freie Karte genutzt.')):'';$('#fAuto').checked=S.set.autoNav===true;$('#fStart').value=S.set.start||'';$('#fEnd').value=S.set.end||'';$('#fEndMode').value=S.set.endMode;$('#fTime').value=S.set.time;$('#fSvc').value=S.set.svc;$('#lEnd').hidden=S.set.endMode!=='addr'}
+$('#fDay').onchange=e=>{S.set.day=e.target.value;save();$('#dayst').textContent=dayLabel()};
+$('#fSat').onchange=e=>{S.set.satOrt=e.target.value.trim();save();$('#dayst').textContent=dayLabel();render()};
+$('#fSun').onchange=e=>{S.set.sunOrt=e.target.value.trim();save();$('#dayst').textContent=dayLabel();render()};
 $('#fEndMode').onchange=e=>{$('#lEnd').hidden=e.target.value!=='addr'};
 $('#bSet').onclick=async()=>{
  const st=$('#fStart').value.trim(),en=$('#fEnd').value.trim();
  if(st!==S.set.start){S.set.start=st;S.set.startPos=null;S.mat=null}
  if(en!==S.set.end){S.set.end=en;S.set.endPos=null;S.mat=null}
  if($('#fEndMode').value!==S.set.endMode){S.set.endMode=$('#fEndMode').value;S.mat=null}
- S.set.time=$('#fTime').value||'';const sv=parseFloat(String($('#fSvc').value).replace(',','.'));S.set.svc=isNaN(sv)?0.5:Math.max(0,sv);save();
+ S.set.day=$('#fDay').value;S.set.satOrt=$('#fSat').value.trim();S.set.sunOrt=$('#fSun').value.trim();S.set.time=$('#fTime').value||'';const sv=parseFloat(String($('#fSvc').value).replace(',','.'));S.set.svc=isNaN(sv)?0.5:Math.max(0,sv);save();
  await geocodeAll();lineSoon();toast('Einstellungen übernommen');
 };
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{const stops=rowsToStops(parseCSV(decodeBuf(await f.arrayBuffer())));
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
-  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
+  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
  }catch(err){toast('Datei konnte nicht gelesen werden')}};
 $('#bOpt').onclick=optimize;
@@ -982,7 +1013,7 @@ fillSet();render();initMap();
 setInterval(()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy&&!animating&&placing==null&&!lz.classList.contains('on'))render()},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy)render()});
 /* ---------- Schnelle Updates ---------- */
-const APP_V=38;
+const APP_V=39;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
