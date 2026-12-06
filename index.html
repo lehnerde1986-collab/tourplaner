@@ -75,7 +75,7 @@ body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
 .cur .rest{margin:-8px -12px 7px;padding:6px 12px;background:var(--acc2);color:var(--accd);font-size:14px;font-weight:600}
 .cur .rest b{font-size:17px;margin-right:4px}
 .lnr{color:var(--acc);font-weight:700;white-space:nowrap}
-.tuete{display:inline-block;background:var(--accd);color:#fff;font-size:15px;padding:2px 9px;border-radius:7px;margin-right:8px;vertical-align:3px;white-space:nowrap}
+.tuete{position:relative;display:inline-block;background:var(--accd);color:#fff;font-size:15px;padding:2px 9px;border-radius:7px;margin-right:8px;vertical-align:3px;white-space:nowrap}
 .eggs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .nm .egg,.big .egg{margin-left:6px;vertical-align:1px}
 .nm .egg{font-size:12px;padding:0 7px 0 5px;border-width:1px}.nm .egg i{font-size:13px}
@@ -201,6 +201,16 @@ body.running .logo{filter:brightness(.85)}
 .spark{position:absolute;left:50%;top:150px;width:9px;height:9px;border-radius:50%;opacity:0;animation:spark .8s ease-out both}
 @keyframes spark{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1);opacity:0}}
 @media(prefers-reduced-motion:reduce){.savefx,.piggy,.coin,.spark,.smsg{animation:none!important}}
+.tuete.stamped{animation:twiggle .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes twiggle{0%{transform:none}30%{transform:rotate(-6deg) scale(1.08)}60%{transform:rotate(3deg) scale(1.04)}100%{transform:rotate(-2deg)}}
+.tstrike{position:absolute;inset:-2px -4px;pointer-events:none}
+.tstrike svg{width:100%;height:100%;overflow:visible}
+.tstrike path{fill:none;stroke:#34a853;stroke-width:5;stroke-linecap:round;stroke-dasharray:120;stroke-dashoffset:120;animation:tdraw .32s .08s ease-out forwards;vector-effect:non-scaling-stroke}
+@keyframes tdraw{to{stroke-dashoffset:0}}
+.tcheck{position:absolute;right:-13px;top:-12px;width:24px;height:24px;transform:scale(0) rotate(-30deg);animation:tpop .42s .3s cubic-bezier(.3,1.8,.5,1) forwards;filter:drop-shadow(0 2px 3px #0005)}
+.tcheck svg{width:100%;height:100%}.tcheck circle{fill:#34a853;stroke:#fff;stroke-width:2}.tcheck path{fill:none;stroke:#fff;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;animation:tdraw .25s .55s ease-out forwards}
+@keyframes tpop{to{transform:scale(1) rotate(0)}}
+@media(prefers-reduced-motion:reduce){.tuete.stamped,.tstrike path,.tcheck,.tcheck path{animation:none!important;stroke-dashoffset:0;transform:none}}
 .cur .lbl{font-size:13px;color:var(--acc);font-weight:700}
 .cur .big{font-size:19px;font-weight:700;line-height:1.25;margin-top:1px}
 .cur .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -900,8 +910,10 @@ $('#cur').addEventListener('click',e=>{
   animating=true;
   b.classList.add('ok');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert!';
   burst(b,(s.eggs||[]).length>0,false,!!s.paper);
-  setTimeout(()=>$('#cur').classList.add('out'),330);
-  setTimeout(()=>{$('#cur').classList.remove('out');finish()},640);
+  {const t=$('#cur .tuete');if(t){t.classList.add('stamped');
+   t.insertAdjacentHTML('beforeend','<span class="tstrike" aria-hidden="true"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M4 26 C20 18 34 30 50 20 S80 14 96 16" /></svg></span><span class="tcheck" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="m6.5 12.5 3.6 3.6 7.4-8"/></svg></span>')}}
+  setTimeout(()=>$('#cur').classList.add('out'),620);
+  setTimeout(()=>{$('#cur').classList.remove('out');finish()},930);
  }
  else if(c==='start'){{const sd=$('#side');if(sd)sd.scrollTop=0;window.scrollTo(0,0)}setMapShown(false);S.phase='run';S.startedAt=nowMin();S.day=new Date().toDateString();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
   const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng);
@@ -1016,7 +1028,7 @@ fillSet();render();initMap();
 setInterval(()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy&&!animating&&placing==null&&!lz.classList.contains('on'))render()},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy)render()});
 /* ---------- Schnelle Updates ---------- */
-const APP_V=40;
+const APP_V=41;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
