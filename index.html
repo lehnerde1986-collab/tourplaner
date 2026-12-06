@@ -115,7 +115,8 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .sp{width:min(640px,100%);max-height:88dvh;overflow:auto;background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;padding:14px 14px 20px;box-shadow:0 -8px 30px #0005;animation:sup .3s cubic-bezier(.2,.9,.3,1)}
 @keyframes sup{from{transform:translateY(40px);opacity:0}}
 @media(min-width:760px){.stats{place-items:center}.sp{border-radius:20px}}
-.sh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sh b{flex:1;font-size:20px}
+.sh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}.sh b{flex:1 1 100%;font-size:20px}.sh select{flex:1 1 0;min-width:0}
+@media(min-width:520px){.sh b{flex:1 1 auto}.sh select{flex:0 0 auto}}
 .sh select{min-height:40px;font-size:16px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px}
 .stiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 @media(max-width:360px){.stiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -128,6 +129,18 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .sv{display:grid;justify-items:end;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sdel{min-width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font:inherit;cursor:pointer}
 .sdel.sure{background:#d93025;border-color:#d93025;color:#fff;padding:0 8px}
+.sh select+select{margin-left:-4px}
+.wxpop{position:fixed;inset:0;z-index:990;display:grid;place-items:center;padding:20px;background:#0009;animation:sfin .25s ease both}
+.wxpop.bye{animation:sfout .3s ease forwards}
+.wxbox{width:min(420px,100%);background:var(--card);color:var(--ink);border-radius:20px;padding:20px 18px 18px;text-align:center;border:3px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(90deg,#4285f4,#ea4335,#fbbc04,#34a853) border-box;box-shadow:0 18px 50px #0007;animation:pigin .45s cubic-bezier(.3,1.5,.5,1) both}
+.wxbox svg{width:84px;height:84px;display:block;margin:0 auto 6px}
+.wxbox .rd{animation:rdrop 1s linear infinite}.wxbox .rd:nth-child(2){animation-delay:.33s}.wxbox .rd:nth-child(3){animation-delay:.66s}
+@keyframes rdrop{0%{transform:translateY(-4px);opacity:0}30%{opacity:1}100%{transform:translateY(6px);opacity:0}}
+.wxbox>b{display:block;font-size:21px;line-height:1.2;margin-bottom:6px}
+.wxbox p{margin:0 0 10px;color:var(--mute);font-size:15px}
+.wxtip{background:#fef7e0;color:#5c3d00;border:1.5px solid #fdd663;border-radius:12px;padding:10px 12px;font-size:15px;margin-bottom:14px;text-align:left}
+.wxbox .btn{width:100%;justify-content:center;min-height:50px;font-size:17px}
+@media(prefers-reduced-motion:reduce){.wxbox,.wxbox .rd,.wxpop{animation:none!important}}
 .dtog{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#e6f4ea;color:var(--ggt);font-weight:700;font-size:14px;border-bottom:1px solid var(--line);cursor:pointer}
 .dlink{font-weight:600;text-decoration:underline}
 .fx{position:fixed;inset:0;pointer-events:none;z-index:980;overflow:hidden}
@@ -364,9 +377,9 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
 <div class="bar" id="mbar" hidden><span>Tour</span>
    <button class="btn sm" id="bStats">Statistik</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="stats" id="stats" hidden role="dialog" aria-label="Statistik"><div class="sp">
- <div class="sh"><b>Statistik</b><select id="sYear" aria-label="Jahr"></select><button class="btn sm" id="sClose">Schließen</button></div>
+ <div class="sh"><b>Statistik</b><select id="sMonth" aria-label="Monat"></select><select id="sYear" aria-label="Jahr"></select><button class="btn sm" id="sClose">Schließen</button></div>
  <div class="stiles" id="sTiles"></div>
- <button class="btn pri sexp" id="sExp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>CSV für die Steuer exportieren</button>
+ <button class="btn pri sexp" id="sExp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></svg><span id="sExpT">CSV für die Steuer exportieren</span></button>
  <ol class="slist" id="sList"></ol>
  <p class="hint">Gespeichert wird jede Tour, die mit „Tour starten“ begonnen und mit „Tour abschließen“ beendet wurde. Kilometer = berechnete Strecke von der Abfahrt (Bäckerei) bis zum letzten Stopp; Fahrzeit = von „Tour starten“ bis zum letzten „Geliefert“. Die Daten liegen nur auf diesem Gerät – bitte regelmäßig exportieren. Keine Steuerberatung.</p>
 </div></div>
@@ -1066,6 +1079,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
   S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);clearUi();S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
+  wxTourWarning();
   if(autoOptOk()){await optimize(true)}else setTimeout(()=>toast('Für diesen Tag ist kein Start- oder Endort gepflegt – tippe auf „Optimieren“'),3000);
  }catch(err){toast('Datei konnte nicht gelesen werden')}};
 $('#bOpt').onclick=()=>optimize(false);
@@ -1141,17 +1155,21 @@ const dDE=iso=>{const d=new Date(iso);return d.toLocaleDateString('de-DE',{day:'
 const wDE=iso=>new Date(iso).toLocaleDateString('de-DE',{weekday:'long'});
 const nDE=(v,dig=1)=>Number(v).toLocaleString('de-DE',{minimumFractionDigits:dig,maximumFractionDigits:dig});
 function statsYearList(a){const ys=[...new Set(a.map(e=>new Date(e.date).getFullYear()))].sort((x,y)=>y-x);const cy=new Date().getFullYear();if(!ys.includes(cy))ys.unshift(cy);return ys}
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const inPeriod=(e,y,mo)=>{const d=new Date(e.date);return d.getFullYear()===y&&(mo==='all'||d.getMonth()===+mo)};
 function renderStats(){
  const a=loadStats(),sel=$('#sYear');const ys=statsYearList(a);
  const cur=+sel.value||ys[0];sel.innerHTML=ys.map(y=>`<option${y===cur?' selected':''}>${y}</option>`).join('');
- const L=a.filter(e=>new Date(e.date).getFullYear()===cur).sort((x,y)=>new Date(y.date)-new Date(x.date)||y.id-x.id);
+ const ms=$('#sMonth');if(!ms.options.length){ms.innerHTML='<option value="all">Ganzes Jahr</option>'+MON.map((n,k)=>`<option value="${k}">${n}</option>`).join('');ms.value=String(new Date().getMonth())}
+ const mo=ms.value;
+ const L=a.filter(e=>inPeriod(e,cur,mo)).sort((x,y)=>new Date(y.date)-new Date(x.date)||y.id-x.id);
  const km=L.reduce((s,e)=>s+(e.odoS!=null&&e.odoE!=null&&e.odoE>e.odoS?e.odoE-e.odoS:e.km),0),st=L.reduce((s,e)=>s+e.stops,0),mi=L.reduce((s,e)=>s+e.dur,0);
  $('#sTiles').innerHTML=`<div class="tile"><b>${L.length}</b><small>Touren</small></div><div class="tile"><b>${st}</b><small>Stopps</small></div><div class="tile"><b>${nDE(km,0)} km</b><small>Kilometer</small></div><div class="tile"><b>${fmtD(mi*60)}</b><small>Fahrzeit</small></div>`;
- $('#sList').innerHTML=L.length?L.map(e=>`<li data-id="${e.id}"><div><b>${esc(wDE(e.date))}, ${esc(dDE(e.date))}</b><small>${fmtT(e.start)}–${fmtT(e.end)} · ${esc(e.route||'')}</small></div><div class="sv"><span>${e.stops} Stopps</span><span>${nDE(e.odoS!=null&&e.odoE!=null&&e.odoE>e.odoS?e.odoE-e.odoS:e.km)} km</span><span>${fmtD(e.dur*60)}</span></div><button class="sdel" data-del="${e.id}" aria-label="Eintrag löschen">✕</button></li>`).join(''):'<li class="empty">Noch keine abgeschlossene Tour in diesem Jahr.</li>';
+ $('#sList').innerHTML=L.length?L.map(e=>`<li data-id="${e.id}"><div><b>${esc(wDE(e.date))}, ${esc(dDE(e.date))}</b><small>${fmtT(e.start)}–${fmtT(e.end)} · ${esc(e.route||'')}</small></div><div class="sv"><span>${e.stops} Stopps</span><span>${nDE(e.odoS!=null&&e.odoE!=null&&e.odoE>e.odoS?e.odoE-e.odoS:e.km)} km</span><span>${fmtD(e.dur*60)}</span></div><button class="sdel" data-del="${e.id}" aria-label="Eintrag löschen">✕</button></li>`).join(''):`<li class="empty">Noch keine abgeschlossene Tour ${mo==='all'?'in diesem Jahr':'im '+MON[+mo]}.</li>`;
 }
 function exportStats(){
- const y=+$('#sYear').value,a=loadStats().filter(e=>new Date(e.date).getFullYear()===y).sort((x,z)=>new Date(x.date)-new Date(z.date)||x.id-z.id);
- if(!a.length){toast('Für dieses Jahr gibt es noch keine Touren');return}
+ const y=+$('#sYear').value,mo=$('#sMonth').value,a=loadStats().filter(e=>inPeriod(e,y,mo)).sort((x,z)=>new Date(x.date)-new Date(z.date)||x.id-z.id);
+ if(!a.length){toast('Für diesen Zeitraum gibt es noch keine Touren');return}
  const q=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const head=['Lfd. Nr.','Datum','Wochentag','Abfahrt','Ankunft letzter Stopp','Fahrzeit (hh:mm)','Fahrzeit (Minuten)','Startort','Fahrtziel (letzter Stopp)','Reiseroute (Orte)','Zweck der Fahrt','Anzahl Stopps','Gefahrene km (berechnet)','km-Stand Beginn','km-Stand Ende','Gefahrene km (laut Tacho)','km für Abrechnung','Fahrtkosten 0,30 €/km','Herkunft km'];
  let sk=0,sm=0,ss=0,se=0;
@@ -1160,19 +1178,63 @@ function exportStats(){
  rows.push(['Summe','','','','',fmtD2(sm),sm,'','','','',ss,'','','','',nDE(sk),nDE(se,2),'']);
  const csv='﻿'+[head,...rows].map(r=>r.map(q).join(';')).join('\r\n');
  const b=new Blob([csv],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),l=document.createElement('a');
- l.href=u;l.download=`Tourplaner Fahrten ${y}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+ l.href=u;l.download=`Tourplaner Fahrten ${mo==='all'?y:String(+mo+1).padStart(2,'0')+'-'+y}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
  toast(`${a.length} Touren exportiert`);
 }
 const fmtD2=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 $('#bStats').onclick=()=>{$('#mbar').hidden=true;$('#stats').hidden=false;renderStats()};
 $('#sClose').onclick=()=>{$('#stats').hidden=true};
-$('#sYear').onchange=renderStats;
+$('#sYear').onchange=renderStats;$('#sMonth').onchange=renderStats;
 $('#sExp').onclick=exportStats;
 $('#stats').addEventListener('click',e=>{if(e.target.id==='stats'){$('#stats').hidden=true;return}
  const d=e.target.closest('[data-del]');if(!d)return;
  if(!d.dataset.c){d.dataset.c=1;d.textContent='Löschen?';d.classList.add('sure');setTimeout(()=>{if(d.isConnected){delete d.dataset.c;d.textContent='✕';d.classList.remove('sure')}},3000);return}
  saveStats(loadStats().filter(x=>String(x.id)!==d.dataset.del));renderStats();toast('Eintrag gelöscht')});
 document.addEventListener('input',e=>{if(e.target.id==='odoS')S.odoS=e.target.value});
+
+/* ---------- Wetter ---------- */
+const WX={cache:{}};
+const wxKind=(cond,code,prec,snow)=>{
+ if(cond){if(/snow|sleet|hail/.test(cond))return'snow';if(/rain|thunder/.test(cond))return'rain';return prec>0.2?'rain':null}
+ if(code!=null){if((code>=71&&code<=77)||code===85||code===86)return'snow';if((code>=51&&code<=67)||(code>=80&&code<=82)||code>=95)return'rain'}
+ if(snow>0)return'snow';return prec>0.2?'rain':null};
+async function wxHourly(lat,lng,day){ // day: Date (local), returns [{h,kind,prec,temp,icon}]
+ const ds=`${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
+ const key=`${lat.toFixed(2)},${lng.toFixed(2)},${ds}`;const c=WX.cache[key];if(c&&Date.now()-c.t<20*60000)return c.v;
+ let v=null;
+ try{const r=await fetch(`https://api.brightsky.dev/weather?lat=${lat}&lon=${lng}&date=${ds}T00:00&last_date=${ds}T23:59&tz=Europe/Berlin`);
+  const j=await r.json();if(j.weather&&j.weather.length)v=j.weather.map(w=>({h:new Date(w.timestamp).getHours(),kind:wxKind(w.condition,null,w.precipitation||0),prec:w.precipitation||0,temp:w.temperature,icon:w.icon}))}catch(e){}
+ if(!v){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=temperature_2m,precipitation,snowfall,weather_code&timezone=Europe%2FBerlin&start_date=${ds}&end_date=${ds}`);
+  const j=await r.json();if(j.hourly)v=j.hourly.time.map((t,i)=>({h:+t.slice(11,13),kind:wxKind(null,j.hourly.weather_code[i],j.hourly.precipitation[i]||0,j.hourly.snowfall[i]||0),prec:j.hourly.precipitation[i]||0,temp:j.hourly.temperature_2m[i],code:j.hourly.weather_code[i]}))}catch(e){}}
+ if(v)WX.cache[key]={t:Date.now(),v};return v;
+}
+async function wxTourWarning(){
+ try{
+  const p=S.set.startPos;if(!p)return;
+  const d=S.tourDate?new Date(S.tourDate):null;if(!d)return;
+  const today=new Date();today.setHours(0,0,0,0);const td=new Date(d);td.setHours(0,0,0,0);
+  const diff=Math.round((td-today)/864e5);if(diff<0||diff>1)return;
+  const hrs=await wxHourly(p.lat,p.lng,td);if(!hrs)return;
+  const from=diff===0?Math.max(4,new Date().getHours()):4;if(from>11)return;
+  const win=hrs.filter(x=>x.h>=from&&x.h<=11);
+  const rain=win.some(x=>x.kind==='rain'),snow=win.some(x=>x.kind==='snow');if(!rain&&!snow)return;
+  const mm=win.reduce((s,x)=>s+(x.prec||0),0);
+  const what=rain&&snow?'Regen und Schnee':snow?'Schnee':'Regen';
+  const wann=diff===0?'heute früh':'morgen früh';
+  const tag=td.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit'});
+  wxPopup(snow?'snow':'rain',`Achtung: ${wann} ${what}!`,`Für deine Tour am ${tag} ist zwischen ${from} und 11 Uhr ${what} angesagt${mm>=0.1?` (zusammen etwa ${mm.toLocaleString('de-DE',{maximumFractionDigits:1})} mm)`:''}.`);
+ }catch(e){}
+}
+function wxPopup(kind,title,text){
+ const L=document.createElement('div');L.className='wxpop';L.setAttribute('role','alertdialog');
+ const ico=kind==='snow'
+  ?'<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 40a11 11 0 0 1 1-22 15 15 0 0 1 28 4 9 9 0 0 1-1 18z" fill="#e8f0fe" stroke="#1a73e8" stroke-width="3"/><g stroke="#4285f4" stroke-width="3" stroke-linecap="round"><path d="M24 48v10M19 51l10 4M19 55l10-4"/><path d="M42 48v10M37 51l10 4M37 55l10-4"/></g></svg>'
+  :'<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 40a11 11 0 0 1 1-22 15 15 0 0 1 28 4 9 9 0 0 1-1 18z" fill="#e8f0fe" stroke="#1a73e8" stroke-width="3"/><g stroke="#4285f4" stroke-width="3.5" stroke-linecap="round"><path class="rd" d="M22 46l-3 7"/><path class="rd" d="M33 46l-3 7"/><path class="rd" d="M44 46l-3 7"/></g></svg>';
+ L.innerHTML=`<div class="wxbox">${ico}<b>${esc(title)}</b><p>${esc(text)}</p><div class="wxtip"><b>Bitte an Tüten denken:</b> Bäckertüten in Plastiktüten packen, damit sie vor Feuchtigkeit geschützt sind.</div><button class="btn pri" id="wxok">Verstanden</button></div>`;
+ document.body.appendChild(L);try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}
+ L.querySelector('#wxok').onclick=()=>{L.classList.add('bye');setTimeout(()=>L.remove(),300)};
+ setTimeout(()=>{const b=L.querySelector('#wxok');if(b)b.focus()},50);
+}
 
 /* ---------- Startansicht & letzter Stand ---------- */
 const UIK='tourplaner.ui';
@@ -1204,7 +1266,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=48;
+const APP_V=49;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
