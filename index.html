@@ -25,7 +25,7 @@ button,input,select{font:inherit;color:inherit}
 .grip i{display:block;width:54px;height:5px;border-radius:3px;background:#b9c4c2}
 .grip.drag i,.grip:hover i{background:var(--acc)}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
-header .logo{width:38px;height:38px;flex:none;border-radius:50%}
+header .logo{width:40px;height:40px;flex:none;border-radius:11px}
 header h1{font-size:19px;margin:0;font-weight:700;white-space:nowrap}
 header h1{background:linear-gradient(90deg,#4285f4 0%,#ea4335 38%,#fbbc04 66%,#34a853 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:21px;letter-spacing:.2px}
 header h1 i{font-style:normal}
@@ -232,7 +232,7 @@ ol{list-style:none;margin:0;padding:0}
 </head>
 <body>
 <div class="app">
- <header><img class="logo" src="logo-128.png" alt="Morgaweckle" width="38" height="38"><h1>Tour<i>planer</i></h1><div class="hs" id="sum"></div><div class="hp" id="hp"></div>
+ <header><img class="logo" src="logo-128.png" alt="Brezel-Express" width="38" height="38"><h1>Tour<i>planer</i></h1><div class="hs" id="sum"></div><div class="hp" id="hp"></div>
   <button class="btn sm" id="bMenu" aria-label="Menü">Mehr</button></header>
  <div class="mapwrap">
   <div id="map"></div>
@@ -919,7 +919,7 @@ fillSet();render();initMap();
 setInterval(()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy&&!animating&&placing==null&&!lz.classList.contains('on'))render()},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy)render()});
 /* ---------- Schnelle Updates ---------- */
-const APP_V=33;
+const APP_V=34;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
