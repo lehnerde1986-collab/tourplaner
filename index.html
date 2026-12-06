@@ -213,6 +213,9 @@ ol{list-style:none;margin:0;padding:0}
 .empty{padding:28px 18px;text-align:center;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);border:2px solid #fff;box-shadow:0 2px 6px #0005;display:grid;place-items:center}
+.pinlogo{width:46px;height:52px;position:relative;filter:drop-shadow(0 2px 4px #0006)}
+.pinlogo::before{content:'';position:absolute;left:0;top:0;width:46px;height:46px;background:#fff;border:2.5px solid #c62828;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-sizing:border-box}
+.pinlogo img{position:absolute;left:7px;top:6px;width:32px;height:32px;object-fit:contain}
 .pin span{transform:rotate(45deg);color:#fff;font:700 12px/1 Barlow,system-ui,sans-serif}
 .pin.done{opacity:.45}.pin.approx{border-color:#e0a21b;border-width:3px}.pin.sel{outline:3px solid var(--acc);outline-offset:2px}
 .prog{position:fixed;left:12px;right:12px;bottom:14px;z-index:900;background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px #0006}
@@ -385,17 +388,17 @@ function rowsToStops(rows){
 let M=null,hasL=false;
 const GKK='tourplaner.gkey',GFK='tourplaner.gfail';
 let GKEY_V='',GFAIL='';try{GKEY_V=localStorage.getItem(GKK)||'';GFAIL=localStorage.getItem(GFK)||''}catch(e){}
-const pinHtml=(label,c,cls='')=>`<div class="pin ${cls}" style="--c:${c}"><span>${esc(label)}</span></div>`;
+const pinHtml=(label,c,cls='',img)=>img?`<div class="pinlogo"><img src="${img}" alt=""></div>`:`<div class="pin ${cls}" style="--c:${c}"><span>${esc(label)}</span></div>`;
 function leafletAdapter(){
  $('#map').innerHTML='';
  const map=L.map('map',{zoomControl:false}).setView([48.42,9.25],10);
  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
  L.control.zoom({position:'bottomright'}).addTo(map);
  const lL=L.layerGroup().addTo(map),mL=L.layerGroup().addTo(map);let me=null;
- const icon=x=>L.divIcon({className:'',html:x,iconSize:[30,30],iconAnchor:[15,30]});
+ const icon=(x,big)=>L.divIcon({className:'',html:x,iconSize:big?[46,52]:[30,30],iconAnchor:big?[23,52]:[15,30]});
  return{kind:'osm',
   line(c){lL.clearLayers();if(!c)return;L.polyline(c,{color:'#1f2a2a',weight:6,opacity:.15}).addTo(lL);L.polyline(c,{color:'#1a73e8',weight:5,opacity:.95}).addTo(lL)},
-  markers(list){mL.clearLayers();list.forEach(o=>{const mk=L.marker([o.lat,o.lng],{icon:icon(pinHtml(o.label,o.color,o.cls)),draggable:!!o.onDrag,zIndexOffset:o.z||0}).addTo(mL);
+  markers(list){mL.clearLayers();list.forEach(o=>{const mk=L.marker([o.lat,o.lng],{icon:icon(pinHtml(o.label,o.color,o.cls,o.img),!!o.img),draggable:!!o.onDrag,zIndexOffset:o.z||0}).addTo(mL);
    if(o.title)mk.bindTooltip(esc(o.title));if(o.onClick)mk.on('click',o.onClick);if(o.onDrag)mk.on('dragend',()=>{const p=mk.getLatLng();o.onDrag(p.lat,p.lng)})})},
   fit(b){map.invalidateSize();if(b.length>1)map.fitBounds(b,{paddingTopLeft:[28,52],paddingBottomRight:[28,18],maxZoom:15});else if(b.length)map.setView(b[0],14)},
   pan(a,b){map.panTo([a,b])},view(a,b,z){map.setView([a,b],z)},
@@ -413,7 +416,7 @@ function googleAdapter(){
  return{kind:'google',
   line(c){lines.forEach(l=>l.setMap(null));lines=[];if(!c)return;const path=c.map(x=>({lat:x[0],lng:x[1]}));
    lines.push(new g.Polyline({map,path,strokeColor:'#1f2a2a',strokeOpacity:.15,strokeWeight:7}),new g.Polyline({map,path,strokeColor:'#1a73e8',strokeOpacity:.95,strokeWeight:5}))},
-  markers(list){mks.forEach(m=>m.map=null);mks=[];list.forEach(o=>{const d=document.createElement('div');d.innerHTML=pinHtml(o.label,o.color,o.cls);
+  markers(list){mks.forEach(m=>m.map=null);mks=[];list.forEach(o=>{const d=document.createElement('div');d.innerHTML=pinHtml(o.label,o.color,o.cls,o.img);
    const mk=new g.marker.AdvancedMarkerElement({map,position:{lat:o.lat,lng:o.lng},content:d.firstChild,gmpDraggable:!!o.onDrag,title:o.title||'',zIndex:o.z||null});
    if(o.onClick)mk.addListener('click',o.onClick);
    if(o.onDrag)mk.addListener('dragend',()=>{const p=ll(mk.position);o.onDrag(p.lat,p.lng)});mks.push(mk)})},
@@ -634,7 +637,7 @@ function plan(){
 let mkSig='';
 function drawMarkers(P){
  if(!M)return;P=P||plan();const L2=[];
- if(S.set.startPos)L2.push({lat:S.set.startPos.lat,lng:S.set.startPos.lng,label:'S',color:'#1f2a2a',z:1000,title:'Start: '+S.set.start});
+ if(S.set.startPos)L2.push({lat:S.set.startPos.lat,lng:S.set.startPos.lng,label:'S',color:'#1f2a2a',z:1000,title:'Start: '+S.set.start,img:/marquardt/i.test(S.set.start)?'marquardt-pin.png':null});
  if(S.set.endMode==='addr'&&S.set.endPos)L2.push({lat:S.set.endPos.lat,lng:S.set.endPos.lng,label:'Z',color:'#1f2a2a',title:'Ziel: '+S.set.end});
  S.stops.forEach((s,i)=>{if(s.lat==null)return;
   L2.push({lat:s.lat,lng:s.lng,label:P.pos[i]||'?',color:gcol(s.g),cls:[s.done?'done':'',s.geo==='approx'?'approx':'',selIdx===i?'sel':''].join(' '),
@@ -932,7 +935,7 @@ fillSet();render();initMap();
 setInterval(()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy&&!animating&&placing==null&&!lz.classList.contains('on'))render()},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy)render()});
 /* ---------- Schnelle Updates ---------- */
-const APP_V=35;
+const APP_V=36;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
