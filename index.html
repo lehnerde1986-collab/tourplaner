@@ -440,6 +440,7 @@ function leafletAdapter(){
   px(a,b){const p=map.latLngToContainerPoint([a,b]);return{x:p.x,y:p.y}},
   onClick(cb){map.on('click',e=>cb(e.latlng.lat,e.latlng.lng))},
   resize(){map.invalidateSize()},
+  getView(){const c=map.getCenter();return{lat:c.lat,lng:c.lng,z:map.getZoom()}},
   me(a,b){if(me)me.setLatLng([a,b]);else me=L.circleMarker([a,b],{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map)}};
 }
 function googleAdapter(){
@@ -460,6 +461,7 @@ function googleAdapter(){
   px(a,b){const pr=ov.getProjection();if(!pr)return{x:-1e5,y:-1e5};const p=pr.fromLatLngToContainerPixel(new g.LatLng(a,b));return{x:p.x,y:p.y}},
   onClick(cb){map.addListener('click',e=>cb(e.latLng.lat(),e.latLng.lng()))},
   resize(){},
+  getView(){const c=map.getCenter();return c?{lat:c.lat(),lng:c.lng(),z:map.getZoom()}:null},
   me(a,b){if(me){me.position={lat:a,lng:b};return}const d=document.createElement('div');d.className='medot';
    me=new g.marker.AdvancedMarkerElement({map,position:{lat:a,lng:b},content:d,zIndex:9999})}};
 }
@@ -473,7 +475,8 @@ async function initMap(){
  if(GKEY_V&&GFAIL!==GKEY_V){try{await loadGoogle(GKEY_V);M=googleAdapter()}catch(e){M=null;if(String(e.message)!=='auth')toast('Google Maps nicht erreichbar – freie Karte aktiv')}}
  if(!M&&typeof L!=='undefined')M=leafletAdapter();
  if(!M){$('#map').innerHTML='<div class="empty"><b>Karte nicht geladen</b>Bitte Internetverbindung prüfen und die Seite neu öffnen.</div>';return}
- hasL=true;mkSig='';M.onClick(mapClick);fillSet();render();fit();
+ hasL=true;mkSig='';M.onClick(mapClick);fillSet();render();
+ if(!S.stops.length)homeView();else{fit();restoreUi()}
  if(S.stops.length)drawLine();
  if((!S.set.startPos&&S.set.start)||S.stops.some(s=>s.geo==='todo'))geocodeAll();
 }
@@ -920,7 +923,7 @@ $('#cur').addEventListener('click',e=>{
   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
   toast('Gute Fahrt! Die Zeiten laufen ab jetzt mit.')}
  else if(c==='finish'){{const nS=S.stops.filter(x=>x.done).length,km=Math.round(plan().km/1000);if(!reduceMotion())saveFx(nS)}setMapShown(true);
-  S.stops=[];S.seq=[];S.mat=null;S.last=null;S.startedAt=null;S.phase='empty';S.name='';focusIdx=null;selIdx=null;save();if(M)M.line(null);render();toast('Tour abgeschlossen – bis zum nächsten Mal!')}
+  S.stops=[];S.seq=[];S.mat=null;S.last=null;S.startedAt=null;S.phase='empty';S.name='';focusIdx=null;selIdx=null;save();if(M)M.line(null);render();toast('Tour abgeschlossen – bis zum nächsten Mal!');clearUi();setTimeout(homeView,700)}
  else if(c==='notyet'){toast('Okay – du kannst die Tour später abschließen')}
  else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
  else if(c==='back'){focusIdx=null;selIdx=null;render();const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng)}
@@ -980,7 +983,7 @@ $('#bSet').onclick=async()=>{
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{const stops=rowsToStops(parseCSV(decodeBuf(await f.arrayBuffer())));
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
-  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
+  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);clearUi();S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
  }catch(err){toast('Datei konnte nicht gelesen werden')}};
 $('#bOpt').onclick=optimize;
@@ -1021,14 +1024,47 @@ $('#bExp').onclick=()=>{
  const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Zeitung;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.paper||'',s.note].map(q).join(';')})];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=(S.name||'Tour')+' Reihenfolge.csv';a.click();
 };
-let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);S.phase='empty';save();selIdx=null;focusIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
+let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);S.phase='empty';save();selIdx=null;focusIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;clearUi();homeView();toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
  b.dataset.c=1;b.textContent='Wirklich löschen?';clearTimeout(rstT);rstT=setTimeout(()=>{delete b.dataset.c;b.textContent='Tour löschen'},3000)};
 
 fillSet();render();initMap();
 setInterval(()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy&&!animating&&placing==null&&!lz.classList.contains('on'))render()},30000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy)render()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'){saveUi();return}
+ if(!S.stops.length){homeView();return}
+ if(!busy)render()});
+window.addEventListener('pagehide',saveUi);
+/* ---------- Startansicht & letzter Stand ---------- */
+const UIK='tourplaner.ui';
+function homeView(){
+ if(S.stops.length)return;
+ focusIdx=null;selIdx=null;placing=null;
+ $('#mbar').hidden=true;$('#pbar').hidden=true;
+ if(lz.classList.contains('on'))lassoMode(false);
+ const st=$('#set');if(st)st.open=false;
+ document.querySelector('.app').style.setProperty('--mh','34vh');
+ setMapShown(true);userMoved=false;
+ const sd=$('#side');if(sd)sd.scrollTop=0;window.scrollTo(0,0);
+ render();
+ setTimeout(()=>{if(M&&S.set.startPos){M.resize&&M.resize();M.view(S.set.startPos.lat,S.set.startPos.lng,15)}},260);
+}
+function saveUi(){
+ if(!S.stops.length)return;
+ const sd=$('#side');const u={scroll:sd?sd.scrollTop:0,focus:focusIdx,view:(M&&userMoved&&M.getView&&!document.body.classList.contains('nomap'))?M.getView():null};
+ try{localStorage.setItem(UIK,JSON.stringify(u))}catch(e){}
+}
+function clearUi(){try{localStorage.removeItem(UIK)}catch(e){}}
+function restoreUi(){
+ let u=null;try{u=JSON.parse(localStorage.getItem(UIK)||'null')}catch(e){}
+ if(!u)return;
+ if(u.focus!=null&&S.stops[u.focus]&&!S.stops[u.focus].done){focusIdx=u.focus;selIdx=u.focus;render()}
+ const sd=$('#side');if(sd)setTimeout(()=>{sd.scrollTop=u.scroll||0},60);
+ if(u.view&&M){setTimeout(()=>{userMoved=true;M.view(u.view.lat,u.view.lng,u.view.z)},300)}
+}
+{let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
+
 /* ---------- Schnelle Updates ---------- */
-const APP_V=41;
+const APP_V=42;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
