@@ -29,6 +29,25 @@ header .logo{width:40px;height:40px;flex:none;border-radius:11px}
 header h1{font-size:19px;margin:0;font-weight:700;white-space:nowrap}
 header h1{flex:1;min-width:0;text-align:center;color:var(--ink);font-size:20px;letter-spacing:.2px;padding:3px 12px 4px;border:2.5px solid transparent;border-radius:12px;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(90deg,#4285f4 0%,#ea4335 36%,#fbbc04 66%,#34a853 100%) border-box}
 header h1 i{font-style:normal}
+header{--hh:48px}
+header{flex-wrap:wrap;row-gap:8px}
+.wxbar{order:9;flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wxbar[hidden]{display:none}
+.wxs{display:flex;align-items:center;gap:8px;min-width:0;height:44px;padding:0 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg,#fff);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.wxs[hidden]{display:none}
+.wxs .wi{width:28px;height:28px;flex:none}.wxs .wi svg{width:100%;height:100%;display:block}
+.wxs .wt{display:grid;min-width:0;line-height:1.1}
+.wxs .wt small{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxs .wt span{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wxs .wt b{font-size:16px;font-variant-numeric:tabular-nums;margin-right:4px}
+.wxs.wet{background:#e8f0fe;border-color:#8ab4f8}.wxs.wet .wt small{color:#1967d2;font-weight:600}
+.wxbar.one{grid-template-columns:1fr}
+body.running .wxs{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}body.running .wxs.wet{background:rgba(138,180,248,.18);border-color:#8ab4f8}body.running .wxs.wet .wt small{color:#aecbfa}
+@media(max-width:360px){.wxs{padding:0 7px;gap:5px}.wxs .wi{width:24px;height:24px}.wxs .wt span{font-size:13px}}
+@media(min-width:760px){.wxbar{max-width:560px}}
+header h1{flex:1 1 0;height:var(--hh);display:flex;align-items:center;justify-content:center;padding:0 12px!important;box-sizing:border-box}
+header #bMenu{height:var(--hh);min-height:var(--hh)}
+@media(max-width:380px){header{gap:8px;padding:10px 10px}header h1{font-size:17px!important}}
+@media(max-width:360px){header{gap:6px;padding:10px 8px}header .logo{width:32px;height:32px}header #bMenu{padding:0 9px}}
 header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mapwrap{position:relative;overflow:hidden}
 #map{position:absolute;inset:0;background:#dfe3e6}
@@ -69,7 +88,7 @@ header .tn{flex:1;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellip
 body.tour header h1{display:none}
 body.nomap .mapwrap,body.nomap .grip{display:none}
 body.nomap .app{grid-template-rows:auto auto minmax(0,1fr)}
-@media(min-width:700px){body.tour header h1{display:block}}
+@media(min-width:700px){body.tour header h1{display:flex}}
 .cur{position:sticky;top:0;z-index:5;margin:6px 8px 8px;background:linear-gradient(180deg,#f7f4ee,#efebe3);border:2.5px solid #9fbfb9;border-radius:18px;padding:10px 12px 12px;box-shadow:0 -8px 0 4px var(--bg),0 8px 22px #3b332314,0 1px 0 #fff8 inset;overflow:hidden}
 .cur::after{content:"";position:absolute;right:8px;bottom:6px;width:56px;height:76px;opacity:.07;pointer-events:none;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath d='M10 27V10' stroke='%23000' stroke-width='1.6'/%3E%3Cg fill='%23000'%3E%3Cellipse cx='10' cy='5' rx='2.6' ry='4.2'/%3E%3Cellipse cx='6.6' cy='10.5' rx='2.3' ry='3.7' transform='rotate(-32 6.6 10.5)'/%3E%3Cellipse cx='13.4' cy='10.5' rx='2.3' ry='3.7' transform='rotate(32 13.4 10.5)'/%3E%3Cellipse cx='6.6' cy='16' rx='2.3' ry='3.7' transform='rotate(-32 6.6 16)'/%3E%3Cellipse cx='13.4' cy='16' rx='2.3' ry='3.7' transform='rotate(32 13.4 16)'/%3E%3C/g%3E%3C/svg%3E")}
 .cur>*{position:relative;z-index:1}
@@ -138,6 +157,7 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 @keyframes rdrop{0%{transform:translateY(-4px);opacity:0}30%{opacity:1}100%{transform:translateY(6px);opacity:0}}
 .wxbox>b{display:block;font-size:21px;line-height:1.2;margin-bottom:6px}
 .wxbox p{margin:0 0 10px;color:var(--mute);font-size:15px}
+.wdays{display:grid;gap:6px;font-size:14px;color:var(--mute)}.wdays>div{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.wdays button{height:38px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;font-size:14px}.wdays button.on{background:#1a73e8;border-color:#1a73e8;color:#fff}
 .wxtip{background:#fef7e0;color:#5c3d00;border:1.5px solid #fdd663;border-radius:12px;padding:10px 12px;font-size:15px;margin-bottom:14px;text-align:left}
 .wxbox .btn{width:100%;justify-content:center;min-height:50px;font-size:17px}
 @media(prefers-reduced-motion:reduce){.wxbox,.wxbox .rd,.wxpop{animation:none!important}}
@@ -317,7 +337,7 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
  .app{grid-template-columns:clamp(380px,46vw,600px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
  header{grid-column:1/-1}.grip{display:none}.mapwrap{grid-column:2;grid-row:2/4}.tools{grid-column:1;grid-row:2}.side{grid-column:1;grid-row:3}
  .mapwrap{border-left:1px solid var(--line)}
- body.tour header h1{display:block}
+ body.tour header h1{display:flex}
  #mbar{left:auto;right:12px;width:min(560px,calc(100% - 24px))}
  .toast,.upd{max-width:520px}.upd{left:auto;right:12px;width:min(520px,calc(100% - 24px))}
 }
@@ -331,7 +351,8 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
 <body>
 <div class="app">
  <header><img class="logo" src="logo-128.png" alt="Brezel-Express" width="38" height="38"><h1>Tour<i>planer</i></h1><div class="hs" id="sum"></div><div class="hp" id="hp"></div>
-  <button class="btn sm" id="bMenu" aria-label="Menü">Mehr</button></header>
+  <button class="btn sm" id="bMenu" aria-label="Menü">Mehr</button>
+  <div class="wxbar" id="wxbar" hidden><button class="wxs" id="wxNow"></button><button class="wxs" id="wxTour"></button></div></header>
  <div class="mapwrap">
   <div id="map"></div>
   <button class="locbtn" id="bMe" aria-label="Mein Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
@@ -358,7 +379,8 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
      <select id="fEndMode"><option value="last">beim letzten Stopp</option><option value="start">zurück zum Start</option><option value="addr">an eigener Adresse</option></select></label>
     <label id="lEnd">Zieladresse<input id="fEnd" autocomplete="off"></label>
     <div class="row2"><label>Abfahrt (leer = jetzt)<input type="time" id="fTime"></label><label>Minuten pro Stopp<input type="number" id="fSvc" min="0" max="30" step="0.5" inputmode="decimal"></label></div>
-    <div class="row2"><label>Tourtag<select id="fDay"><option value="auto">automatisch erkennen</option><option value="6">Samstag</option><option value="0">Sonntag</option><option value="x">ohne Regel</option></select></label><span></span></div>
+    <div class="row2"><label>Tourtag<select id="fDay"><option value="auto">automatisch erkennen</option><option value="6">Samstag</option><option value="0">Sonntag</option><option value="x">ohne Regel</option></select></label><label>Übliche Abfahrt (Wetter)<input type="time" id="fWxT"></label></div>
+    <div class="wdays"><span>Liefertage (für die Wettervorschau)</span><div id="fWxD"></div></div>
     <div class="row2"><label>Samstag: zuerst anfahren<input id="fSatS" autocomplete="off" placeholder="Ort (leer = aus)"></label><label>Samstag: zum Schluss<input id="fSat" autocomplete="off" placeholder="Ort (leer = aus)"></label></div>
     <div class="row2"><label>Sonntag: zuerst anfahren<input id="fSun" autocomplete="off" placeholder="Ort (leer = aus)"></label><label>Sonntag: zum Schluss<input id="fSunE" autocomplete="off" placeholder="Ort (leer = aus)"></label></div>
     <p class="hint" id="dayst"></p>
@@ -550,6 +572,7 @@ async function initMap(){
  if(!M){$('#map').innerHTML='<div class="empty"><b>Karte nicht geladen</b>Bitte Internetverbindung prüfen und die Seite neu öffnen.</div>';return}
  hasL=true;mkSig='';M.onClick(mapClick);fillSet();render();
  if(!S.stops.length)homeView();else{fit();restoreUi()}
+ try{wxUpdate()}catch(e){}
  if(S.stops.length)drawLine();
  if((!S.set.startPos&&S.set.start)||S.stops.some(s=>s.geo==='todo'))geocodeAll();
 }
@@ -1010,11 +1033,11 @@ $('#cur').addEventListener('click',e=>{
   setTimeout(()=>$('#cur').classList.add('out'),620);
   setTimeout(()=>{$('#cur').classList.remove('out');finish()},930);
  }
- else if(c==='start'){{const sd=$('#side');if(sd)sd.scrollTop=0;window.scrollTo(0,0)}setMapShown(false);S.phase='run';S.startedAt=nowMin();S.day=new Date().toDateString();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
+ else if(c==='start'){setTimeout(wxUpdate,300);{const sd=$('#side');if(sd)sd.scrollTop=0;window.scrollTo(0,0)}setMapShown(false);S.phase='run';S.startedAt=nowMin();S.day=new Date().toDateString();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
   const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng);
   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
   toast('Gute Fahrt! Die Zeiten laufen ab jetzt mit.')}
- else if(c==='finish'){recordTour();{const nS=S.stops.filter(x=>x.done).length,km=Math.round(plan().km/1000);if(!reduceMotion())saveFx(nS)}setMapShown(true);
+ else if(c==='finish'){recordTour();setTimeout(wxUpdate,400);{const nS=S.stops.filter(x=>x.done).length,km=Math.round(plan().km/1000);if(!reduceMotion())saveFx(nS)}setMapShown(true);
   S.stops=[];S.seq=[];S.mat=null;S.last=null;S.startedAt=null;S.phase='empty';S.name='';focusIdx=null;selIdx=null;save();if(M)M.line(null);render();toast('Tour abgeschlossen – bis zum nächsten Mal!');clearUi();setTimeout(homeView,700)}
  else if(c==='notyet'){toast('Okay – du kannst die Tour später abschließen')}
  else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
@@ -1059,7 +1082,7 @@ $('#lok').onclick=()=>{lassoMode(false);toast('Gruppen gesetzt – jetzt „Opti
 $('#lclr').onclick=()=>{S.stops.forEach(s=>s.g=0);save();render();$('#lg').textContent=1;toast('Gruppen gelöscht')};
 
 /* ---------- Einstellungen, Import, Menü ---------- */
-function fillSet(){$('#fDay').value=S.set.day||'auto';$('#fSat').value=satOrt();$('#fSun').value=sunOrt();$('#fSatS').value=satStart();$('#fSunE').value=sunEnd();$('#dayst').textContent=dayLabel();$('#fKey').value=GKEY_V;$('#keyst').textContent=M?(M.kind==='google'?'Google Maps ist aktiv.':(GKEY_V?(GFAIL===GKEY_V?'Google hat den Schlüssel abgelehnt – freie Karte aktiv.':'Google Maps nicht erreichbar – freie Karte aktiv.'):'Ohne Schlüssel wird die freie Karte genutzt.')):'';$('#fAuto').checked=S.set.autoNav===true;$('#fStart').value=S.set.start||'';$('#fEnd').value=S.set.end||'';$('#fEndMode').value=S.set.endMode;$('#fTime').value=S.set.time;$('#fSvc').value=S.set.svc;$('#lEnd').hidden=S.set.endMode!=='addr'}
+function fillSet(){$('#fDay').value=S.set.day||'auto';$('#fSat').value=satOrt();$('#fSun').value=sunOrt();$('#fSatS').value=satStart();$('#fSunE').value=sunEnd();$('#dayst').textContent=dayLabel();$('#fKey').value=GKEY_V;$('#keyst').textContent=M?(M.kind==='google'?'Google Maps ist aktiv.':(GKEY_V?(GFAIL===GKEY_V?'Google hat den Schlüssel abgelehnt – freie Karte aktiv.':'Google Maps nicht erreichbar – freie Karte aktiv.'):'Ohne Schlüssel wird die freie Karte genutzt.')):'';$('#fAuto').checked=S.set.autoNav===true;$('#fStart').value=S.set.start||'';$('#fEnd').value=S.set.end||'';$('#fEndMode').value=S.set.endMode;$('#fTime').value=S.set.time;$('#fWxT').value=wxDep();wxDaysUi();$('#fSvc').value=S.set.svc;$('#lEnd').hidden=S.set.endMode!=='addr'}
 $('#fDay').onchange=e=>{S.set.day=e.target.value;save();$('#dayst').textContent=dayLabel()};
 $('#fSat').onchange=e=>{S.set.satOrt=e.target.value.trim();save();$('#dayst').textContent=dayLabel();render()};
 $('#fSun').onchange=e=>{S.set.sunOrt=e.target.value.trim();save();$('#dayst').textContent=dayLabel();render()};
@@ -1071,7 +1094,7 @@ $('#bSet').onclick=async()=>{
  if(st!==S.set.start){S.set.start=st;S.set.startPos=null;S.mat=null}
  if(en!==S.set.end){S.set.end=en;S.set.endPos=null;S.mat=null}
  if($('#fEndMode').value!==S.set.endMode){S.set.endMode=$('#fEndMode').value;S.mat=null}
- S.set.day=$('#fDay').value;S.set.satOrt=$('#fSat').value.trim();S.set.sunOrt=$('#fSun').value.trim();S.set.satStart=$('#fSatS').value.trim();S.set.sunEnd=$('#fSunE').value.trim();S.set.time=$('#fTime').value||'';const sv=parseFloat(String($('#fSvc').value).replace(',','.'));S.set.svc=isNaN(sv)?0.5:Math.max(0,sv);save();
+ S.set.day=$('#fDay').value;S.set.satOrt=$('#fSat').value.trim();S.set.sunOrt=$('#fSun').value.trim();S.set.satStart=$('#fSatS').value.trim();S.set.sunEnd=$('#fSunE').value.trim();S.set.time=$('#fTime').value||'';const sv=parseFloat(String($('#fSvc').value).replace(',','.'));S.set.svc=isNaN(sv)?0.5:Math.max(0,sv);save();wxUpdate();
  await geocodeAll();lineSoon();toast('Einstellungen übernommen');
 };
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(busy){toast('Einen Moment – die aktuelle Tour wird noch berechnet');return}
@@ -1079,7 +1102,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
   S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);clearUi();S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
-  wxTourWarning();
+  wxTourWarning();wxUpdate();
   if(autoOptOk()){await optimize(true)}else setTimeout(()=>toast('Für diesen Tag ist kein Start- oder Endort gepflegt – tippe auf „Optimieren“'),3000);
  }catch(err){toast('Datei konnte nicht gelesen werden')}};
 $('#bOpt').onclick=()=>optimize(false);
@@ -1236,6 +1259,86 @@ function wxPopup(kind,title,text){
  setTimeout(()=>{const b=L.querySelector('#wxok');if(b)b.focus()},50);
 }
 
+/* ---------- Tour-Wetter in der Kopfzeile ---------- */
+const WXI={
+ sun:'<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="6.5" fill="#fbbc04"/><g stroke="#f29900" stroke-width="2.4" stroke-linecap="round"><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M6.8 25.2l2.8-2.8M22.4 9.6l2.8-2.8"/></g></svg>',
+ moon:'<svg viewBox="0 0 32 32"><path d="M21 5a11 11 0 1 0 6 18A9 9 0 0 1 21 5z" fill="#aecbfa" stroke="#4285f4" stroke-width="1.8"/></svg>',
+ partly:'<svg viewBox="0 0 32 32"><circle cx="12" cy="11" r="5.5" fill="#fbbc04"/><g stroke="#f29900" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M3 11h2.5M5.6 4.6l1.8 1.8M18.4 4.6l-1.8 1.8"/></g><path d="M10 26a5 5 0 0 1 .6-10 7 7 0 0 1 13.2 2.2A4 4 0 0 1 23.5 26z" fill="#fff" stroke="#80868b" stroke-width="1.8"/></svg>',
+ cloud:'<svg viewBox="0 0 32 32"><path d="M9 24a6 6 0 0 1 .7-12 8 8 0 0 1 15.2 2.5A4.8 4.8 0 0 1 24.5 24z" fill="#e8eaed" stroke="#80868b" stroke-width="1.8"/></svg>',
+ fog:'<svg viewBox="0 0 32 32"><path d="M9 18a6 6 0 0 1 .7-12 8 8 0 0 1 15.2 2.5A4.8 4.8 0 0 1 24.5 18z" fill="#e8eaed" stroke="#80868b" stroke-width="1.8"/><g stroke="#9aa0a6" stroke-width="2.2" stroke-linecap="round"><path d="M5 22h18M9 26h18"/></g></svg>',
+ rain:'<svg viewBox="0 0 32 32"><path d="M9 19a6 6 0 0 1 .7-12 8 8 0 0 1 15.2 2.5A4.8 4.8 0 0 1 24.5 19z" fill="#e8f0fe" stroke="#1a73e8" stroke-width="1.8"/><g stroke="#4285f4" stroke-width="2.4" stroke-linecap="round"><path d="M11 23l-1.5 4M17 23l-1.5 4M23 23l-1.5 4"/></g></svg>',
+ snow:'<svg viewBox="0 0 32 32"><path d="M9 18a6 6 0 0 1 .7-12 8 8 0 0 1 15.2 2.5A4.8 4.8 0 0 1 24.5 18z" fill="#e8f0fe" stroke="#1a73e8" stroke-width="1.8"/><g stroke="#4285f4" stroke-width="2" stroke-linecap="round"><path d="M11 22v7M8 23.8l6 3.4M8 27.2l6-3.4M21 22v7M18 23.8l6 3.4M18 27.2l6-3.4"/></g></svg>',
+ thunder:'<svg viewBox="0 0 32 32"><path d="M9 18a6 6 0 0 1 .7-12 8 8 0 0 1 15.2 2.5A4.8 4.8 0 0 1 24.5 18z" fill="#e8eaed" stroke="#5f6368" stroke-width="1.8"/><path d="M16 18l-4 7h4l-2 5 6-8h-4l2-4z" fill="#fbbc04" stroke="#e37400" stroke-width="1"/></svg>'};
+function wxIcon(x,night){
+ const ic=x.icon||'',c=x.code;
+ if(/thunder|hail/.test(ic)||(c!=null&&c>=95))return'thunder';
+ if(x.kind==='snow'||/snow|sleet/.test(ic))return'snow';
+ if(x.kind==='rain'||/rain/.test(ic))return'rain';
+ if(/fog/.test(ic)||c===45||c===48)return'fog';
+ if(/^cloudy/.test(ic)||c===3)return'cloud';
+ if(/partly/.test(ic)||c===1||c===2)return night?'partly':'partly';
+ return night?'moon':'sun';
+}
+const WXN={sun:'sonnig',moon:'klar',partly:'teils bewölkt',cloud:'bewölkt',fog:'Nebel',rain:'Regen',snow:'Schnee',thunder:'Gewitter'};
+var WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+function wxDays(){return Array.isArray(S.set.wxDays)?S.set.wxDays:[6,0]}
+function wxDep(){return S.set.wxTime||'05:00'}
+function wxDaysUi(){const el=$('#fWxD');if(!el||!WD)return;const on=wxDays();
+ el.innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type="button" data-d="${d}" class="${on.includes(d)?'on':''}" aria-pressed="${on.includes(d)}">${WD[d]}</button>`).join('');
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;let v=wxDays().slice();v=v.includes(d)?v.filter(x=>x!==d):v.concat(d);S.set.wxDays=v;save();wxDaysUi();wxUpdate()}}
+$('#fWxT').onchange=e=>{S.set.wxTime=e.target.value||'05:00';save();wxUpdate()};
+const hm=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
+const sod=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+function wxNextTour(){ // {d,start(min),end(min),lab}
+ const now=new Date(),nm=now.getHours()*60+now.getMinutes(),today=sod(now);
+ const dep=hm(S.set.time||wxDep());
+ const len=()=>{try{const P=plan();if(P&&P.lastEta!=null&&S.stops.length)return Math.max(60,Math.min(360,P.lastEta-P.start))}catch(e){}return 180};
+ let d=null;
+ if(S.stops.length&&S.tourDate){const t=sod(new Date(S.tourDate));if(t>=today)d=t}
+ if(!d){const on=wxDays();if(!on.length)return null;
+  for(let i=0;i<8;i++){const t=new Date(today);t.setDate(t.getDate()+i);if(!on.includes(t.getDay()))continue;if(i===0&&nm>dep+90)continue;d=t;break}}
+ if(!d)return null;
+ const diff=Math.round((d-today)/864e5);let st=dep,late=false;
+ if(diff===0&&nm>dep){st=nm;late=true} // später los als geplant → ab jetzt
+ const day=diff===0?'Heute':diff===1?'Morgen':WD[d.getDay()]+'.';
+ const uhr=st%60?fmtT(st).replace(/^0/,'')+' Uhr':Math.floor(st/60)+' Uhr';
+ return{d,start:st,end:st+len(),lab:late?`${day} · ab jetzt`:`${day} früh · ${uhr}`,long:(diff===0?'heute':diff===1?'morgen':WDL[d.getDay()])+(late?', Abfahrt jetzt':' früh, '+uhr)};
+}
+const WXRANK={thunder:5,snow:4,rain:3,fog:2,cloud:1,partly:0,sun:0,moon:0};
+function wxSpan(hrs,a,b){ // Minuten a..b → schlimmstes Wetter, Temp. bei a, Niederschlag
+ const h0=Math.floor(a/60),h1=Math.max(h0,Math.floor((b-1)/60));const w=hrs.filter(x=>x.h>=h0&&x.h<=h1);if(!w.length)return null;
+ let worst=null,wr=-1,mm=0,wf=null,wt=null;for(const x of w){const i=wxIcon(x,x.h<7||x.h>18);mm+=x.prec||0;if(WXRANK[i]>wr){wr=WXRANK[i];worst=i}if(WXRANK[i]>=3){if(wf==null)wf=x.h;wt=x.h}}
+ const first=w[0];return{ic:worst,temp:first.temp,tmin:Math.min(...w.map(x=>x.temp)),mm,wet:wr>=3,from:wf,to:wt};
+}
+function wxSeg(el,ic,temp,top,txt,wet,info){
+ el.innerHTML=`<span class="wi">${WXI[ic]}</span><span class="wt"><small>${esc(top)}</small><span><b>${Math.round(temp)}°</b>${esc(txt)}</span></span>`;
+ el.classList.toggle('wet',!!wet);el.hidden=false;el.onclick=()=>toast(info);el.setAttribute('aria-label',info);
+}
+async function wxUpdate(){
+ try{
+ const p=S.set.startPos,bar=$('#wxbar');if(!p||!bar)return;
+ const now=new Date(),nm=now.getHours()*60+now.getMinutes(),today=sod(now);
+ const hT=await wxHourly(p.lat,p.lng,today);
+ let ok=false;
+ // Segment 1: Jetzt
+ if(hT){const x=hT.find(v=>v.h===now.getHours());if(x&&x.temp!=null){const ic=wxIcon(x,x.h<7||x.h>18);
+  wxSeg($('#wxNow'),ic,x.temp,'Jetzt',WXN[ic],ic==='rain'||ic==='snow'||ic==='thunder',`Jetzt: ${WXN[ic]}, ${Math.round(x.temp)} °C${x.prec>0?`, ${x.prec.toLocaleString('de-DE',{maximumFractionDigits:1})} mm`:''}`);ok=true}}
+ // Segment 2: Tour (läuft → bis Tourende, sonst nächste Tour)
+ const s2=$('#wxTour');let shown=false;
+ if(running()&&hT){let end=nm+90;try{const P=plan();if(P&&P.lastEta!=null)end=Math.max(nm+30,P.lastEta)}catch(e){}
+  const r=wxSpan(hT,nm,Math.min(end,1439));if(r){wxSeg(s2,r.ic,r.tmin,`Bis Tourende ~${fmtT(end)}`,WXN[r.ic],r.wet,`Bis Tourende (~${fmtT(end)}): ${WXN[r.ic]}, tiefste Temperatur ${Math.round(r.tmin)} °C${r.mm>=0.1?`, zusammen ${r.mm.toLocaleString('de-DE',{maximumFractionDigits:1})} mm`:''}`);shown=true}}
+ else if(!running()){const t=wxNextTour();if(t){const hrs=sod(t.d).getTime()===today.getTime()?hT:await wxHourly(p.lat,p.lng,t.d);
+  const r=hrs&&wxSpan(hrs,t.start,Math.min(t.end,1439));
+  if(r){wxSeg(s2,r.ic,r.temp,t.lab,WXN[r.ic],r.wet,`Tour ${t.long}: ${WXN[r.ic]}, ${Math.round(r.temp)} °C bei Abfahrt${r.wet?` – ${WXN[r.ic]} etwa ${r.from} bis ${r.to+1} Uhr${r.mm>=0.1?` (${r.mm.toLocaleString('de-DE',{maximumFractionDigits:1})} mm)`:''}. Tüten in Plastiktüten packen!`:''}`);shown=true}}}
+ if(!shown)s2.hidden=true;
+ bar.classList.toggle('one',!shown||$('#wxNow').hidden);
+ if(ok||shown)bar.hidden=false;
+ }catch(e){}
+}
+setInterval(()=>{if(document.visibilityState==='visible')wxUpdate()},15*60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wxUpdate()});
+setTimeout(wxUpdate,300);
+
 /* ---------- Startansicht & letzter Stand ---------- */
 const UIK='tourplaner.ui';
 function homeView(){
@@ -1266,7 +1369,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=49;
+const APP_V=50;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
