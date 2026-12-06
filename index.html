@@ -218,9 +218,22 @@ body.running .logo{filter:brightness(.85)}
 .cur .sub{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.cur .sub .btn{min-height:36px}
 .chk{display:flex!important;grid-template-columns:none;align-items:center;gap:10px;font-size:15px!important;color:var(--ink)!important}
 .chk input{width:22px;height:22px;min-height:0!important;accent-color:var(--acc)}
-details.set{border-bottom:1px solid var(--line);background:var(--card)}
-details.set summary{padding:12px 14px;font-weight:600;cursor:pointer}
+details.set{background:transparent;padding:8px 10px 4px}
+details.set summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 12px;border:2.5px solid transparent;border-radius:14px;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(90deg,#4285f4 0%,#ea4335 36%,#fbbc04 66%,#34a853 100%) border-box;transition:transform .15s ease}
+details.set summary::-webkit-details-marker{display:none}
+details.set summary:active{transform:scale(.985)}
+details.set summary:focus-visible{outline:3px solid #8ab4f8;outline-offset:2px}
+.sico{width:24px;height:24px;flex:none;color:#1a73e8;transition:transform .4s cubic-bezier(.3,1.5,.5,1)}
+details.set[open] .sico{transform:rotate(180deg)}
+.stx{flex:1;min-width:0}.stx b{display:block;font-size:16px;line-height:1.2}.stx small{display:block;font-size:12.5px;color:var(--mute)}
+.spill{flex:none;padding:6px 12px;border-radius:999px;background:#1a73e8;color:#fff;font-size:13px;font-weight:700;transition:background .2s}
+details.set[open] .spill{background:#5f6368}
+.stx .so,.spill .so{display:none}details.set[open] .stx .sc,details.set[open] .spill .sc{display:none}details.set[open] .stx .so,details.set[open] .spill .so{display:inline}
+details.set[open] .form{animation:sdrop .28s ease}
+@keyframes sdrop{from{opacity:0;transform:translateY(-6px)}}
+details.set .form{padding:12px 4px 10px}
 .form{display:grid;gap:10px;padding:0 14px 14px}
+.form [hidden]{display:none!important}
 .form label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .form input,.form select{min-height:44px;font-size:16px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -288,7 +301,7 @@ ol{list-style:none;margin:0;padding:0}
  </div>
  <div class="side" id="side">
   <div class="cur" id="cur" hidden></div>
-  <details class="set" id="set"><summary>Start, Ziel und Zeiten</summary>
+  <details class="set" id="set"><summary><svg class="sico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.3"/><circle cx="18" cy="5" r="2.3"/><path d="M8.3 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.7"/></svg><span class="stx"><b>Start, Ziel und Zeiten</b><small><span class="sc">Tippen zum Anpassen</span><span class="so">Tippen zum Schließen</span></small></span><span class="spill"><span class="sc">Öffnen</span><span class="so">Schließen</span></span></summary>
    <div class="form">
     <label>Startadresse (Abholung)<input id="fStart" autocomplete="off"></label>
     <label>Tour endet
@@ -1064,7 +1077,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=42;
+const APP_V=43;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
