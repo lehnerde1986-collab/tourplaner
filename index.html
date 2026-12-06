@@ -346,7 +346,7 @@ function eggTxt(eggs){const c={};(eggs||[]).forEach(n=>c[n]=(c[n]||0)+1);return 
 function detectCols(rows){
  const sample=rows.slice(0,60),nc=Math.max(...sample.map(r=>r.length));
  const frac=(i,re)=>{let n=0,t=0;for(const r of sample){const v=(r[i]||'').trim();if(!v)continue;t++;if(re.test(v))n++}return t?n/sample.length:0};
- const ZIP=/^\d{5}$/,STR=/[A-Za-zÄÖÜäöüß].*\d|\d.*[A-Za-zÄÖÜäöüß]{3}/,NUM=/^\d{1,4}\s*[a-zA-Z]?(\s*[\/-]\s*\d+[a-zA-Z]?)?$/,ID=/^\d{1,5}$/,TXT=/[A-Za-zÄÖÜäöüß]{2}/;
+ const ZIP=/^\d{5}$/,STR=/[A-Za-zÄÖÜäöüß].*\d|\d.*[A-Za-zÄÖÜäöüß]{3}/,NUM=/^\d{1,4}\s*[a-zA-Z]?(\s*[\/-]\s*\d+[a-zA-Z]?)?$/,TXT=/[A-Za-zÄÖÜäöüß]{2}/;
  const zscore=i=>{const z=frac(i,ZIP);if(z<0.3)return -9;let s=z;
   if(i+1<nc&&frac(i+1,TXT)>=0.4)s+=0.7;
   if(i>0&&(frac(i-1,STR)>=0.4||frac(i-1,NUM)>=0.4))s+=0.7;
@@ -643,7 +643,7 @@ function drawMarkers(P){
   L2.push({lat:s.lat,lng:s.lng,label:P.pos[i]||'?',color:gcol(s.g),cls:[s.done?'done':'',s.geo==='approx'?'approx':'',selIdx===i?'sel':''].join(' '),
    title:(s.name||'')+' ('+s.nr+')',z:selIdx===i?900:0,onClick:()=>select(i,true),
    onDrag:(a,b)=>{s.lat=a;s.lng=b;s.geo='manual';pinFix(s);save();render();lineSoon();toast('Position gemerkt – gilt ab jetzt bei jeder Tour')}})});
- const sig=JSON.stringify([M.kind,L2.map(o=>[o.lat,o.lng,o.label,o.color,o.cls,o.z])]);
+ const sig=JSON.stringify([M.kind,L2.map(o=>[o.lat,o.lng,o.label,o.color,o.cls,o.z,o.img||''])]);
  if(sig===mkSig)return;mkSig=sig;
  M.markers(L2);
 }
@@ -657,7 +657,13 @@ function fit(force){if(!M)return;if(userMoved&&!force)return;
  if(!pts.length){S.stops.forEach(s=>{if(s.lat!=null)pts.push([s.lat,s.lng])});if(S.set.startPos)pts.push([S.set.startPos.lat,S.set.startPos.lng])}
  M.fit(pts)}
 {const mp=$('#map');
- ['pointerdown','wheel'].forEach(ev=>mp.addEventListener(ev,()=>{if(placing==null)userMoved=true},{passive:true,capture:true}));
+ let pdn=null,ptrs=0;
+ mp.addEventListener('pointerdown',e=>{ptrs++;pdn={x:e.clientX,y:e.clientY};if(ptrs>1&&placing==null)userMoved=true},{passive:true,capture:true});
+ mp.addEventListener('pointermove',e=>{if(pdn&&placing==null&&Math.hypot(e.clientX-pdn.x,e.clientY-pdn.y)>10)userMoved=true},{passive:true,capture:true});
+ const pup=()=>{ptrs=Math.max(0,ptrs-1);if(!ptrs)pdn=null};
+ mp.addEventListener('pointerup',pup,{capture:true});mp.addEventListener('pointercancel',pup,{capture:true});
+ mp.addEventListener('wheel',()=>{if(placing==null)userMoved=true},{passive:true,capture:true});
+ mp.addEventListener('dblclick',()=>{userMoved=true},{capture:true});
  let rt,lastH=0;
  if(window.ResizeObserver)new ResizeObserver(()=>{const hh=mp.clientHeight;if(hh<20){lastH=0;return}
   if(Math.abs(hh-lastH)<4)return;lastH=hh;clearTimeout(rt);rt=setTimeout(()=>{if(M&&M.resize)M.resize();fit()},170)}).observe(mp);}
@@ -733,7 +739,7 @@ function renderCur(P){
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Danach ist die App bereit für die nächste Liste.</div>
    <div class="row"><button class="btn dark" data-c="finish">Ja, Tour abschließen</button><button class="btn" data-c="notyet">Noch nicht</button></div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],foc=focusIdx!=null&&i!==nxt,eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
- const fixed=FX[akey(s.street,s.zip,s.city)];
+
  el.classList.toggle('focus',foc);
  const openN=S.stops.filter(x=>!x.done&&x.lat!=null).length;
  el.innerHTML=`${running()?`<div class="tiles"><div class="tile"><b>${openN}</b><small>${openN===1?'Stopp offen':'Stopps offen'}</small></div><div class="tile"><b>${fmtT(P.lastEta??P.lastEnd)}</b><small>am letzten Stopp</small></div><div class="tile"><b>${fmtD(P.rest)}</b><small>Restzeit</small></div><div class="tile"><b>${Math.round(P.km/1000)} km</b><small>Reststrecke</small></div></div>`:`<div class="rest"><b>Planung</b> · Tour noch nicht gestartet</div>`}
@@ -935,7 +941,7 @@ fillSet();render();initMap();
 setInterval(()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy&&!animating&&placing==null&&!lz.classList.contains('on'))render()},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.stops.length&&!busy)render()});
 /* ---------- Schnelle Updates ---------- */
-const APP_V=36;
+const APP_V=37;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
