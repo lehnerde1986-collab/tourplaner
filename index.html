@@ -126,6 +126,11 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .eb:disabled{opacity:.35}
 .ceggs{display:none;margin-top:8px}.cur.eggs-open .ceggs{display:block}
 .fbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 8px;padding:6px 8px 6px 10px;border-radius:9px;background:#f7e9e1;color:#8a4a2c;font-weight:700;font-size:14px}
+.kmdlg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}
+.kmbox{background:var(--bg,#fff);color:var(--ink,#202124);border-radius:18px;padding:18px;max-width:360px;width:100%;display:grid;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.kmbox b{font-size:18px}.kmbox p{margin:0;font-size:14px;color:var(--mute,#5f6368)}
+.kmbox input{min-height:48px;font-size:22px;padding:8px 12px;border-radius:12px;border:1px solid var(--line,#dadce0);background:var(--bg,#fff);color:inherit}
+.kmbox .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .odo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
 .odo label{display:grid;gap:3px;font-size:12.5px;color:var(--mute)}.odo small{font-size:11px}
 .odo input{min-height:42px;font-size:16px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -368,6 +373,7 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
  <div class="tools">
   <label class="btn pri" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>Datei</label>
   <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods,.pdf,text/csv,text/plain,text/tab-separated-values,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet" hidden>
+  <button class="btn pri" id="bPortal" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>Tour vom Portal</button>
   <button class="btn gy" id="bLasso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4c5 0 9 2.5 9 6s-4 6-9 6-9-2.5-9-6 4-6 9-6Z" stroke-dasharray="3 3"/><path d="M8 16c0 2 1 4 3 4"/></svg>Einkreisen</button>
   <button class="btn gr" id="bMap" aria-label="Karte ein- oder ausblenden" title="Karte ein/aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg><span id="bMapT">Karte aus</span></button>
   <button class="btn dark" id="bOpt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/></svg><span id="bOptT">Optimieren</span></button>
@@ -399,7 +405,7 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
 <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bStats">Statistik</button><button class="btn sm pri" id="bPrint">Drucken (PDF)</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+   <button class="btn sm" id="bPortalM" hidden>Tour aus dem Portal laden</button><button class="btn sm" id="bStats">Statistik</button><button class="btn sm pri" id="bPrint">Drucken (PDF)</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm" id="bPortalX" hidden>Portal-Verbindung trennen</button><button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="stats" id="stats" hidden role="dialog" aria-label="Statistik"><div class="sp">
  <div class="sh"><b>Statistik</b><select id="sMonth" aria-label="Monat"></select><select id="sYear" aria-label="Jahr"></select><button class="btn sm" id="sClose">Schließen</button></div>
  <div class="stiles" id="sTiles"></div>
@@ -917,7 +923,7 @@ function renderCur(P){
    <div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>
    <div class="row1"><button class="btn gostart prt" data-c="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/></svg>Liste drucken (PDF)</button></div>`;return}
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Sie wird in der Statistik gespeichert, danach ist die App bereit für die nächste Liste.</div>
-   <div class="odo"><label>km-Stand bei Abfahrt <small>(optional)</small><input id="odoS" inputmode="numeric" autocomplete="off" value="${esc(S.odoS||'')}"></label><label>km-Stand am Ende <small>(optional)</small><input id="odoE" inputmode="numeric" autocomplete="off"></label></div>
+   <div class="odo"><label>km-Stand bei Abfahrt <small>(${S.portal?'Pflicht':'optional'})</small><input id="odoS" inputmode="numeric" autocomplete="off" value="${esc(S.portal&&S.portal.kmStart!=null?S.portal.kmStart:(S.odoS||''))}"${S.portal&&S.portal.kmStart!=null?' readonly':''}></label><label>km-Stand am Ende <small>(${S.portal?'Pflicht':'optional'})</small><input id="odoE" inputmode="numeric" autocomplete="off"></label></div>
    <div class="row"><button class="btn dark" data-c="finish">Ja, Tour abschließen</button><button class="btn" data-c="notyet">Noch nicht</button></div><div class="sub">${undo}</div>`;return}
  const s=S.stops[i],foc=focusIdx!=null&&i!==nxt,eta=P.eta[i]!=null?' · Ankunft ca. '+fmtT(P.eta[i]):'';
 
@@ -1037,11 +1043,18 @@ $('#cur').addEventListener('click',e=>{
   setTimeout(()=>{$('#cur').classList.remove('out');finish()},930);
  }
  else if(c==='print'){printTour()}
- else if(c==='start'){setTimeout(wxUpdate,300);{const sd=$('#side');if(sd)sd.scrollTop=0;window.scrollTo(0,0)}setMapShown(false);S.phase='run';S.startedAt=nowMin();S.day=new Date().toDateString();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
+ else if(c==='start'){
+  if(S.portal&&S.portal.kmStart==null){askKm('Kilometerstand bei Abfahrt',null,km=>{S.portal.kmStart=km;S.odoS=String(km);save();portalSend('start',km);const b=document.querySelector('#cur [data-c="start"]');if(b)b.click()});return}
+  setTimeout(wxUpdate,300);{const sd=$('#side');if(sd)sd.scrollTop=0;window.scrollTo(0,0)}setMapShown(false);S.phase='run';S.startedAt=nowMin();S.day=new Date().toDateString();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
   const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng);
   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
   toast('Gute Fahrt! Die Zeiten laufen ab jetzt mit.')}
- else if(c==='finish'){recordTour();setTimeout(wxUpdate,400);{const nS=S.stops.filter(x=>x.done).length,km=Math.round(plan().km/1000);if(!reduceMotion())saveFx(nS)}setMapShown(true);
+ else if(c==='finish'){
+  if(S.portal){const v=parseInt(String(($('#odoE')||{}).value||'').replace(/\D/g,''),10);
+   if(isNaN(v)){toast('Bitte den Kilometerstand am Ende eintragen');const f=$('#odoE');if(f)f.focus();return}
+   if(S.portal.kmStart!=null&&v<S.portal.kmStart){toast('Der Kilometerstand am Ende ist kleiner als bei der Abfahrt');return}
+   portalSend('end',v);S.portal=null}
+  recordTour();setTimeout(wxUpdate,400);{const nS=S.stops.filter(x=>x.done).length,km=Math.round(plan().km/1000);if(!reduceMotion())saveFx(nS)}setMapShown(true);
   S.stops=[];S.seq=[];S.mat=null;S.last=null;S.startedAt=null;S.phase='empty';S.name='';focusIdx=null;selIdx=null;save();if(M)M.line(null);render();toast('Tour abgeschlossen – bis zum nächsten Mal!');clearUi();setTimeout(homeView,700)}
  else if(c==='notyet'){toast('Okay – du kannst die Tour später abschließen')}
  else if(c==='reopen'){s.done=false;delete s.doneAt;if(S.last===i)S.last=null;save();render();lineSoon();toast('Stopp wieder offen')}
@@ -1572,7 +1585,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=51;
+const APP_V=52;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
@@ -1588,6 +1601,67 @@ async function doUpdate(){
  saveNow();setTimeout(()=>location.reload(),400);
 }
 $('#updb').onclick=doUpdate;
+
+/* ---------- Haustürbäcker-Portal: Tour abholen, Start/Ende melden ---------- */
+const PKEY='tourplaner.portal',OKEY='tourplaner.outbox';
+const portalConn=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'null')}catch(e){return null}};
+function portalUi(){const c=portalConn();$('#bPortal').hidden=!c||S.stops.length>0;$('#bPortalM').hidden=!c;$('#bPortalX').hidden=!c}
+{const q=new URLSearchParams(location.search),pu=q.get('portal'),pc=q.get('code');
+ if(pu&&pc&&/^https:\/\//.test(pu)&&/^[a-f0-9]{40}$/.test(pc)){
+  try{localStorage.setItem(PKEY,JSON.stringify({url:pu.replace(/\/+$/,''),code:pc}))}catch(e){}
+  history.replaceState(null,'',location.pathname);setTimeout(()=>toast('Mit dem Haustürbäcker-Portal verbunden – „Tour vom Portal“ lädt deine Tour'),600)}}
+const localTs=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
+function portalSend(action,km){
+ const c=portalConn();if(!c||!S.portal)return;
+ let box=[];try{box=JSON.parse(localStorage.getItem(OKEY)||'[]')}catch(e){}
+ box.push({url:c.url,code:c.code,action,km,at:localTs(),day:S.portal.day,test:S.portal.test?'1':''});
+ try{localStorage.setItem(OKEY,JSON.stringify(box))}catch(e){}
+ flushOutbox(true);
+}
+let flushing=false;
+async function flushOutbox(say){
+ if(flushing)return;flushing=true;
+ try{let box=[];try{box=JSON.parse(localStorage.getItem(OKEY)||'[]')}catch(e){}
+  const keep=[];
+  for(const j of box){
+   try{const r=await fetch(j.url+'/api/app',{method:'POST',body:new URLSearchParams({code:j.code,action:j.action,km:j.km,at:j.at,day:j.day,test:j.test})});
+    let res={};try{res=await r.json()}catch(e){}
+    if(r.ok&&res.ok){if(say)toast(j.action==='start'?'✓ Start ans Portal gemeldet':'✓ Tour-Ende ans Portal gemeldet')}
+    else if(r.status>=400&&r.status<500){toast('Portal: '+(res.msg||'Meldung abgelehnt'))}
+    else keep.push(j)}catch(e){keep.push(j)}}
+  try{localStorage.setItem(OKEY,JSON.stringify(keep))}catch(e){}
+  if(keep.length&&say)toast('Kein Netz – die Meldung wird automatisch nachgeschickt');
+ }finally{flushing=false}
+}
+window.addEventListener('online',()=>flushOutbox(true));
+setTimeout(()=>flushOutbox(false),3000);
+async function loadPortal(){
+ const c=portalConn();if(!c){toast('Nicht mit dem Portal verbunden');return}
+ if(busy){toast('Einen Moment – die aktuelle Tour wird noch berechnet');return}
+ if(S.stops.length&&!confirm('Die aktuelle Tour wird ersetzt. Weiter?'))return;
+ let j=null;try{const r=await fetch(c.url+'/api/app?code='+encodeURIComponent(c.code),{cache:'no-store'});j=await r.json()}catch(e){}
+ if(!j){toast('Portal nicht erreichbar – Internet prüfen');return}
+ if(!j.ok){toast(j.msg||'Keine Tour verfügbar');return}
+ if(!j.stops||!j.stops.length){toast('Für dich ist in dieser Tour kein Stopp dabei');return}
+ const stops=j.stops.map((x,k)=>({id:String(x.id),name:x.name||'',street:x.street||'',zip:x.zip||'',city:x.city||'',note:x.note||'',eggs:x.eggs||[],paper:x.paper||0,nr:k+1,
+  lat:x.lat??null,lng:x.lng??null,geo:x.lat!=null?'ok':'todo',g:0,done:false}));
+ S.name=j.name||'Tour';S.tourDate=new Date(j.day+'T12:00:00').toISOString();clearUi();S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;
+ S.portal={day:j.day,test:!!j.test,kmStart:null};S.odoS='';selIdx=null;focusIdx=null;userMoved=false;
+ if(M)M.line(null);save();render();portalUi();toast(`${stops.length} Stopps vom Portal geladen${j.test?' (Übungstour)':''} – Reihenfolge wie im Portal sortiert`);
+ await geocodeAll();lineSoon();
+}
+function askKm(title,min,cb){
+ const d=document.createElement('div');d.className='kmdlg';
+ d.innerHTML=`<div class="kmbox" role="dialog" aria-modal="true"><b>${esc(title)}</b><p>Bitte den aktuellen Kilometerstand vom Tacho eintippen. Er wird ans Portal gemeldet.</p><input inputmode="numeric" autocomplete="off" placeholder="z. B. 123456"><div class="row"><button class="btn dark" data-k="ok">Weiter</button><button class="btn" data-k="no">Abbrechen</button></div></div>`;
+ document.body.appendChild(d);const inp=d.querySelector('input');setTimeout(()=>inp.focus(),50);
+ const ok=()=>{const v=parseInt(inp.value.replace(/\D/g,''),10);if(isNaN(v)||v<=0){toast('Bitte eine Zahl eintragen');inp.focus();return}if(min!=null&&v<min){toast('Kleiner als bei der Abfahrt');return}d.remove();cb(v)};
+ d.addEventListener('click',e=>{const k=e.target.dataset.k;if(k==='ok')ok();else if(k==='no'||e.target===d)d.remove()});
+ inp.addEventListener('keydown',e=>{if(e.key==='Enter')ok()});
+}
+$('#bPortal').onclick=loadPortal;
+$('#bPortalM').onclick=()=>{$('#mbar').hidden=true;loadPortal()};
+$('#bPortalX').onclick=()=>{if(!confirm('Verbindung zum Portal trennen?'))return;try{localStorage.removeItem(PKEY)}catch(e){}$('#mbar').hidden=true;portalUi();toast('Verbindung getrennt')};
+portalUi();setInterval(portalUi,1500);
 if('serviceWorker' in navigator&&location.protocol==='https:'){
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
  let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true});
