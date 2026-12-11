@@ -189,7 +189,9 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .rest.run small{display:block;font-size:11px;font-weight:600;color:var(--mute);line-height:1.2}
 .rest.run>div+div{border-left:1px solid #cfe0dd}
 .pinfo{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 4px;font-size:14px;color:var(--mute)}.pinfo b{color:var(--ink)}
-.row1{margin-top:10px}.gostart{width:100%;justify-content:center;min-height:54px;font-size:18px}.gostart svg{width:20px;height:20px}
+.row1{margin-top:10px}.gostart.prt{min-height:46px;font-size:16px;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.pdfbar{position:fixed;left:10px;right:10px;top:auto;bottom:14px;z-index:980;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pdfbar span{flex:1 1 100%;font-size:15px}.pdfbar .btn{flex:1 1 0;justify-content:center}.pdfbar .btn[data-p=x]{flex:0 0 48px}body.running .pdfbar{background:#2b2f33;color:#e8eaed}
+@media(min-width:760px){.pdfbar{left:auto;right:12px;width:min(520px,calc(100% - 24px))}}.gostart{width:100%;justify-content:center;min-height:54px;font-size:18px}.gostart svg{width:20px;height:20px}
 body.running #set,body.running .startrow,body.running .tools label.btn,body.running #bLasso,body.running #bOpt{display:none}
 .upd{position:fixed;left:10px;right:10px;bottom:14px;z-index:960;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 6px 24px #0005;font-weight:600}
 .upd[hidden]{display:none}
@@ -364,8 +366,8 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
  </div>
  <div class="grip" id="grip" role="separator" aria-label="Kartengröße ändern" aria-orientation="horizontal"><i></i></div>
  <div class="tools">
-  <label class="btn pri" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>CSV laden</label>
-  <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
+  <label class="btn pri" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>Datei</label>
+  <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods,.pdf,text/csv,text/plain,text/tab-separated-values,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet" hidden>
   <button class="btn gy" id="bLasso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4c5 0 9 2.5 9 6s-4 6-9 6-9-2.5-9-6 4-6 9-6Z" stroke-dasharray="3 3"/><path d="M8 16c0 2 1 4 3 4"/></svg>Einkreisen</button>
   <button class="btn gr" id="bMap" aria-label="Karte ein- oder ausblenden" title="Karte ein/aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg><span id="bMapT">Karte aus</span></button>
   <button class="btn dark" id="bOpt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/></svg><span id="bOptT">Optimieren</span></button>
@@ -397,7 +399,7 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
 <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bStats">Statistik</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+   <button class="btn sm" id="bStats">Statistik</button><button class="btn sm pri" id="bPrint">Drucken (PDF)</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="stats" id="stats" hidden role="dialog" aria-label="Statistik"><div class="sp">
  <div class="sh"><b>Statistik</b><select id="sMonth" aria-label="Monat"></select><select id="sYear" aria-label="Jahr"></select><button class="btn sm" id="sClose">Schließen</button></div>
  <div class="stiles" id="sTiles"></div>
@@ -742,7 +744,7 @@ function optUi(){const b=$('#bOpt');if(!b)return;const ok=S.stops.length&&isOpt(
  const ic=b.querySelector('svg');if(ic)ic.innerHTML=ok?'<path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>':'<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/>'}
 async function optimize(auto){
  if(busy){toast('Einen Moment – Adressen werden noch gesucht');return}
- if(!S.stops.length){toast('Erst eine CSV laden');return}
+ if(!S.stops.length){toast('Erst eine Liste laden');return}
  if(S.stops.some(s=>s.geo==='todo')){await geocodeAll()}
  if(!S.set.startPos){toast('Startadresse nicht gefunden – bitte unter „Start, Ziel und Zeiten“ prüfen');$('#set').open=true;return}
  if(S.set.endMode==='addr'&&!S.set.endPos){toast('Zieladresse fehlt oder wurde nicht gefunden');$('#set').open=true;return}
@@ -794,7 +796,7 @@ const fmtT=m=>{m=Math.round(m);m=((m%1440)+1440)%1440;return String(Math.floor(m
 const fmtD=s=>{const m=Math.round(s/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
 const addr=s=>[s.street,[s.zip,s.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 const navUrl=s=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(s.geo==='manual'||s.geo==='approx'?s.lat+','+s.lng:addr(s));
-function plan(){
+function plan(o){
  let t;if(running()&&S.startedAt!=null)t=S.startedAt;else if(S.set.time){const [h,m]=S.set.time.split(':').map(Number);t=h*60+m}else t=nowMin();
  const svc=S.set.svc==null?0.5:+S.set.svc;
  const out={eta:{},km:0,dur:0,start:t,end:t,pos:{},live:!S.set.time&&!running()};let prev='S',n=0;
@@ -808,7 +810,7 @@ function plan(){
  out.end=t;
  const now=nowMin(),ci=S.seq.find(i=>!S.stops[i].done&&S.stops[i].lat!=null);
  const late=ci!=null&&out.eta[ci]!=null?Math.max(0,now-out.eta[ci]):0;
- if(late){for(const k in out.eta)out.eta[k]+=late;out.end+=late;out.lastEnd+=late;if(out.lastEta!=null)out.lastEta+=late}
+ if(late&&!(o&&o.noLate)){for(const k in out.eta)out.eta[k]+=late;out.end+=late;out.lastEnd+=late;if(out.lastEta!=null)out.lastEta+=late}
  out.rest=Math.max(0,out.lastEnd-Math.max(now,begin))*60;out.dur=(out.end-begin)*60;return out;
 }
 let mkSig='';
@@ -866,7 +868,7 @@ function render(){
   ${(()=>{const all=S.stops.flatMap(s=>s.eggs||[]);return all.length?`<div class="k"><b>🥚 ${eggTxt(all).join(' · ')}</b><small>Eier</small></div>`:''})()}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<div class="k"><b class="pk">${PAPER_SVG}${z}</b><small>Zeitung</small></div>`:''})()}
 `
   :'';
- if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>CSV laden</b>Die Datei braucht pro Zeile mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers(P);optUi();return}
+ if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>Datei laden</b>CSV, Excel (.xlsx/.xls), LibreOffice (.ods), Text oder PDF. Pro Zeile braucht es mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers(P);optUi();return}
  const routed=S.seq.filter(i=>S.stops[i].lat!=null),nop=S.seq.filter(i=>S.stops[i].lat==null);
  let h=`<li class="st fix startrow"><div class="num">S</div><div><div class="tl"><span class="nm">Start${P.live?' (jetzt)':''}</span><span class="eta">${fmtT(P.start)}</span></div><div class="ad">${esc(S.set.start)}</div></div></li>`;
  const dn=routed.filter(i=>S.stops[i].done),op=routed.filter(i=>!S.stops[i].done);
@@ -912,7 +914,8 @@ function renderCur(P){
    <div class="big">Tour bereit?</div>
    <div class="pinfo"><span><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b> Strecke</span><span><b>${fmtD(P.dur)}</b> Fahrzeit</span><span>letzter Stopp ca. <b>${fmtT(P.lastEta??P.lastEnd)}</b></span>${eggs.length?`<span>🥚 <b>${eggTxt(eggs).join(' · ')}</b></span>`:''}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<span class="pk">${PAPER_SVG}<b>${z}× Zeitung</b></span>`:''})()}</div>
    <div class="ad">${dayRule()?esc(dayLabel())+' ':''}Stopps prüfen, optimieren und Tüten packen. Danach losfahren.</div>
-   <div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>`;return}
+   <div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>
+   <div class="row1"><button class="btn gostart prt" data-c="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/></svg>Liste drucken (PDF)</button></div>`;return}
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Sie wird in der Statistik gespeichert, danach ist die App bereit für die nächste Liste.</div>
    <div class="odo"><label>km-Stand bei Abfahrt <small>(optional)</small><input id="odoS" inputmode="numeric" autocomplete="off" value="${esc(S.odoS||'')}"></label><label>km-Stand am Ende <small>(optional)</small><input id="odoE" inputmode="numeric" autocomplete="off"></label></div>
    <div class="row"><button class="btn dark" data-c="finish">Ja, Tour abschließen</button><button class="btn" data-c="notyet">Noch nicht</button></div><div class="sub">${undo}</div>`;return}
@@ -1033,6 +1036,7 @@ $('#cur').addEventListener('click',e=>{
   setTimeout(()=>$('#cur').classList.add('out'),620);
   setTimeout(()=>{$('#cur').classList.remove('out');finish()},930);
  }
+ else if(c==='print'){printTour()}
  else if(c==='start'){setTimeout(wxUpdate,300);{const sd=$('#side');if(sd)sd.scrollTop=0;window.scrollTo(0,0)}setMapShown(false);S.phase='run';S.startedAt=nowMin();S.day=new Date().toDateString();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
   const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng);
   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
@@ -1098,13 +1102,212 @@ $('#bSet').onclick=async()=>{
  await geocodeAll();lineSoon();toast('Einstellungen übernommen');
 };
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(busy){toast('Einen Moment – die aktuelle Tour wird noch berechnet');return}
- try{const stops=rowsToStops(parseCSV(decodeBuf(await f.arrayBuffer())));
+ try{const stops=rowsToStops(await readRows(f));
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
-  S.name=f.name.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);clearUi();S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
+  S.name=f.name.replace(/\.(csv|tsv|txt|xlsx|xls|ods|pdf)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);clearUi();S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
   if(M)M.line(null);save();render();toast(`${stops.length} Stopps geladen`);await geocodeAll();
   wxTourWarning();wxUpdate();
   if(autoOptOk()){await optimize(true)}else setTimeout(()=>toast('Für diesen Tag ist kein Start- oder Endort gepflegt – tippe auf „Optimieren“'),3000);
- }catch(err){toast('Datei konnte nicht gelesen werden')}};
+ }catch(err){console.warn(err);toast(err&&err.user?err.message:'Datei konnte nicht gelesen werden')}};
+
+/* ===== Datei-Import: CSV/TXT, Excel (.xlsx/.xls), LibreOffice (.ods), PDF ===== */
+const uerr=m=>{const e=new Error(m);e.user=1;return e};
+async function unzip(buf){ // -> Map(name -> async () => Uint8Array)
+ const u=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+ for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw uerr('Datei ist beschädigt');
+ const n=dv.getUint16(e+10,true);let o=dv.getUint32(e+16,true);const out=new Map();
+ for(let k=0;k<n;k++){if(dv.getUint32(o,true)!==0x02014b50)break;
+  const meth=dv.getUint16(o+10,true),cs=dv.getUint32(o+20,true),nl=dv.getUint16(o+28,true),xl=dv.getUint16(o+30,true),cl=dv.getUint16(o+32,true),lo=dv.getUint32(o+42,true);
+  const name=new TextDecoder().decode(u.subarray(o+46,o+46+nl));
+  out.set(name,async()=>{const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),d=u.slice(ds,ds+cs);
+   if(meth===0)return d;if(meth!==8)throw uerr('Packformat nicht unterstützt');
+   return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())});
+  o+=46+nl+xl+cl}
+ return out;
+}
+const xmlOf=async(z,n)=>{const f=z.get(n);if(!f)return null;return new DOMParser().parseFromString(new TextDecoder().decode(await f()),'application/xml')};
+const tags=(d,t)=>Array.from(d.getElementsByTagName(t));
+function colIdx(r){let n=0;for(const ch of String(r).replace(/\d+/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1}
+function xlNum(v){const n=+v;return Number.isFinite(n)&&Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):String(v).replace('.',',')}
+async function readXlsx(z){
+ const ss=[],sd=await xmlOf(z,'xl/sharedStrings.xml');
+ if(sd)for(const si of tags(sd,'si'))ss.push(tags(si,'t').map(t=>t.textContent).join(''));
+ let path='xl/worksheets/sheet1.xml';
+ try{const wb=await xmlOf(z,'xl/workbook.xml'),rl=await xmlOf(z,'xl/_rels/workbook.xml.rels');
+  const sh=tags(wb,'sheet').find(x=>x.getAttribute('state')!=='hidden');const id=sh&&(sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'));
+  const r=id&&tags(rl,'Relationship').find(x=>x.getAttribute('Id')===id);if(r){let t=r.getAttribute('Target').replace(/^\//,'');path=t.startsWith('xl/')?t:'xl/'+t}}catch(e){}
+ const d=await xmlOf(z,path)||await xmlOf(z,[...z.keys()].find(k=>/^xl\/worksheets\/[^/]+\.xml$/.test(k))||'');
+ if(!d)throw uerr('Keine Tabelle in der Excel-Datei gefunden');
+ const rows=[];
+ for(const r of tags(d,'row')){const row=[];let ci=0;
+  for(const c of tags(r,'c')){const ref=c.getAttribute('r');if(ref)ci=colIdx(ref);const t=c.getAttribute('t'),v=tags(c,'v')[0];
+   let x='';if(t==='s')x=ss[+(v&&v.textContent)]||'';else if(t==='inlineStr')x=tags(c,'t').map(e=>e.textContent).join('');else if(v)x=t==='str'||t==='b'||t==='e'?v.textContent:xlNum(v.textContent);
+   row[ci]=x;ci++}
+  rows.push(Array.from(row,v=>v??''))}
+ return rows;
+}
+async function readOds(z){
+ const d=await xmlOf(z,'content.xml');if(!d)throw uerr('Keine Tabelle in der Datei gefunden');
+ const T='urn:oasis:names:tc:opendocument:xmlns:table:1.0',X='urn:oasis:names:tc:opendocument:xmlns:text:1.0',O='urn:oasis:names:tc:opendocument:xmlns:office:1.0';
+ const tb=d.getElementsByTagNameNS(T,'table')[0];if(!tb)throw uerr('Keine Tabelle in der Datei gefunden');
+ const rows=[];
+ for(const r of tb.getElementsByTagNameNS(T,'table-row')){const row=[];
+  for(const c of r.children){if(c.namespaceURI!==T||!/table-cell$/.test(c.localName))continue;
+   const rep=Math.min(+(c.getAttributeNS(T,'number-columns-repeated')||1),50);
+   let v=Array.from(c.getElementsByTagNameNS(X,'p')).map(p=>p.textContent).join(' ');
+   if(!v){const n=c.getAttributeNS(O,'value');if(n!=null&&n!=='')v=xlNum(n)}
+   for(let k=0;k<rep;k++)row.push(v)}
+  while(row.length&&!row[row.length-1])row.pop();
+  const rr=Math.min(+(r.getAttributeNS(T,'number-rows-repeated')||1),row.length?1000:1);
+  for(let k=0;k<rr;k++)rows.push(row.slice())}
+ return rows;
+}
+let xlsLib=null;
+function loadScript(src){return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no(uerr('Keine Internetverbindung – Datei kann nicht gelesen werden'));document.head.appendChild(sc)})}
+async function readXls(buf){
+ if(!window.XLSX){toast('Lese alte Excel-Datei …');await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js')}
+ const wb=window.XLSX.read(new Uint8Array(buf),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+ return window.XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}).map(r=>r.map(v=>String(v??'')));
+}
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/';
+async function readPdf(buf){
+ toast('Lese PDF …');
+ let lib;try{lib=await import(PDFJS+'pdf.min.mjs')}catch(e){throw uerr('Keine Internetverbindung – PDF kann nicht gelesen werden')}
+ lib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.mjs';
+ const doc=await lib.getDocument({data:new Uint8Array(buf)}).promise;
+ const lines=[];
+ for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),tc=await pg.getTextContent();
+  const it=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({x:i.transform[4],y:i.transform[5],w:i.width,h:Math.abs(i.transform[3])||10,s:i.str}));
+  it.sort((a,b)=>b.y-a.y||a.x-b.x);
+  const pl=[];for(const i of it){const L=pl.find(l=>Math.abs(l.y-i.y)<=Math.max(2,i.h*0.35));if(L)L.it.push(i);else pl.push({y:i.y,it:[i]})}
+  for(const L of pl){L.it.sort((a,b)=>a.x-b.x);const cells=[];
+   for(const i of L.it){const c=cells[cells.length-1];if(c&&i.x-(c.x2)<i.h*0.9){c.s+=(i.x-c.x2>i.h*0.15?' ':'')+i.s;c.x2=i.x+i.w}else cells.push({x:i.x,x2:i.x+i.w,s:i.s})}
+   lines.push(cells)}}
+ if(!lines.length)throw uerr('Im PDF ist kein Text – eingescannte Listen können nicht gelesen werden');
+ // Spalten aus den Startpositionen ableiten
+ const xs=lines.flatMap(l=>l.map(c=>c.x)).sort((a,b)=>a-b),cl=[];
+ for(const x of xs){const c=cl[cl.length-1];if(c&&x-c.max<=6){c.n++;c.max=x}else cl.push({min:x,max:x,n:1})}
+ const need=Math.max(2,lines.length*0.15),cols=cl.filter(c=>c.n>=need).map(c=>c.min);
+ if(!cols.length)return lines.map(l=>l.map(c=>c.s));
+ return lines.map(l=>{const r=Array(cols.length).fill('');for(const c of l){let k=0;for(let j=0;j<cols.length;j++)if(cols[j]<=c.x+4)k=j;r[k]=r[k]?r[k]+' '+c.s:c.s}return r});
+}
+async function readRows(f){
+ const buf=await f.arrayBuffer(),u=new Uint8Array(buf.slice(0,8)),n=f.name.toLowerCase();
+ if(u[0]===0x25&&u[1]===0x50&&u[2]===0x44&&u[3]===0x46)return readPdf(buf);
+ if(u[0]===0xD0&&u[1]===0xCF&&u[2]===0x11&&u[3]===0xE0)return readXls(buf);
+ if(u[0]===0x50&&u[1]===0x4B){const z=await unzip(buf);
+  if(z.has('xl/workbook.xml')||[...z.keys()].some(k=>k.startsWith('xl/')))return(await readXlsx(z)).filter(r=>r.some(c=>String(c).trim()));
+  if(z.has('content.xml'))return(await readOds(z)).filter(r=>r.some(c=>String(c).trim()));
+  throw uerr('Dieses Dateiformat kenne ich nicht')}
+ if(/\.(numbers|docx?|pages)$/.test(n))throw uerr('Bitte als CSV, Excel oder PDF exportieren');
+ return parseCSV(decodeBuf(buf));
+}
+
+/* ===== Druckliste als PDF (eigener kleiner PDF-Schreiber, Helvetica) ===== */
+const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,556,222,556,333,1000,556,556,333,1000,667,333,1000,556,611,556,556,222,222,333,333,350,556,1000,333,1000,500,333,944,556,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],HB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,611,278,556,500,1000,556,556,333,1000,667,333,1000,611,611,611,611,278,278,500,500,350,556,1000,333,1000,556,333,944,611,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+const CP={8364:128,8218:130,8222:132,8230:133,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,8482:153};
+function cpc(ch){const c=ch.charCodeAt(0);if(c>=32&&c<256&&!(c>=127&&c<160))return c;if(CP[c])return CP[c];if(c===160)return 32;return 63}
+const pdfTxt=t=>String(t??'').normalize('NFC').replace(/[ -​ ]/g,' ').replace(/[\u{1F000}-\u{1FFFF}☀-➿]/gu,'').replace(/\s+/g,' ').trim();
+function tw(t,sz,b){const W=b?HB:HW;let w=0;for(const ch of t){const c=cpc(ch);w+=W[c-32]||556}return w*sz/1000}
+function fitT(t,sz,b,max){if(tw(t,sz,b)<=max)return t;while(t.length>1&&tw(t+'…',sz,b)>max)t=t.slice(0,-1);return t.trimEnd()+'…'}
+function wrapT(t,sz,b,max,maxL){const out=[];let cur='';for(const w of t.split(' ')){const n=cur?cur+' '+w:w;if(tw(n,sz,b)<=max||!cur)cur=n;else{out.push(cur);cur=w}}if(cur)out.push(cur);
+ if(out.length>maxL){out.length=maxL;out[maxL-1]=fitT(out[maxL-1]+' …',sz,b,max)}return out.map(l=>fitT(l,sz,b,max))}
+function pdfStr(t){let o='';for(const ch of t){const c=cpc(ch);o+=c===40||c===41||c===92?'\\'+String.fromCharCode(c):String.fromCharCode(c)}return '('+o+')'}
+function makePdf(pages){ // pages: Array von Content-Strings
+ const objs=[];const add=s=>{objs.push(s);return objs.length};
+ add('<< /Type /Catalog /Pages 2 0 R >>');add('');
+ const enc='/Encoding /WinAnsiEncoding';
+ add(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica ${enc} >>`);add(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold ${enc} >>`);add(`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique ${enc} >>`);
+ const kids=[];for(const c of pages){const cs=add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${cs} 0 R >>`))}
+ objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+ let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];
+ objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+ const x=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
+ out+=`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+ const b=new Uint8Array(out.length);for(let i=0;i<out.length;i++)b[i]=out.charCodeAt(i)&255;return b;
+}
+function buildTourPdf(P,meta){
+ const W=595.28,H=841.89,L=34,R=W-34,TOP=H-38,BOT=46;
+ const C={chk:L,tue:L+20,lst:L+60,eta:L+96,kd:L+136,ex:L+382};const kdW=C.ex-C.kd-10,exW=R-C.ex;
+ const pages=[];let c='',y=TOP;
+ const f=(fn,sz)=>`/F${fn} ${sz} Tf `;
+ const text=(x,yy,t,fn,sz,col)=>{c+=`BT ${col||'0 g'} ${f(fn,sz)}${x.toFixed(2)} ${yy.toFixed(2)} Td ${pdfStr(t)} Tj ET\n`};
+ const rtext=(x,yy,t,fn,sz,col)=>text(x-tw(t,sz,fn===2),yy,t,fn,sz,col);
+ const head=first=>{
+  if(first){text(L,y-16,fitT(meta.title,18,true,R-L),2,18);y-=26;
+   for(const l of meta.sub){text(L,y-10,fitT(l,9.5,false,R-L),1,9.5,'0.25 g');y-=13}
+   y-=6}
+  c+=`0.93 g ${L} ${(y-16).toFixed(2)} ${R-L} 16 re f\n`;
+  const hy=y-11.5;text(C.tue,hy,'Tüte',2,8,'0.3 g');text(C.lst,hy,'Liste',2,8,'0.3 g');text(C.eta,hy,'Ankunft',2,8,'0.3 g');text(C.kd,hy,'Kunde / Adresse',2,8,'0.3 g');text(C.ex,hy,'Eier / Zeitung',2,8,'0.3 g');
+  y-=18};
+ const newPage=()=>{pages.push(c);c='';y=TOP;head(false)};
+ head(true);
+ let zebra=0;
+ const row=(r)=>{
+  const kl=[];kl.push({t:fitT(r.name,10.5,true,kdW),fn:2,sz:10.5});
+  for(const a of wrapT(r.addr,9,false,kdW,2))kl.push({t:a,fn:1,sz:9});
+  if(r.note)for(const a of wrapT(r.note,8.5,false,kdW,3))kl.push({t:a,fn:3,sz:8.5,col:'0.35 g'});
+  const el=r.extra.flatMap(t=>wrapT(t,9.5,true,exW,2));
+  const lh=12,hgt=Math.max(kl.length,el.length,2)*lh+8;
+  if(y-hgt<BOT)newPage();
+  if(zebra++%2)c+=`0.965 g ${L} ${(y-hgt).toFixed(2)} ${R-L} ${hgt.toFixed(2)} re f\n`;
+  c+=`0.8 G 0.5 w ${L} ${(y-hgt).toFixed(2)} m ${R} ${(y-hgt).toFixed(2)} l S\n`;
+  const ty=y-14;
+  c+=`0.35 G 0.9 w ${C.chk+1} ${(ty-1.5).toFixed(2)} 10 10 re S\n`;
+  if(r.tue!=='')text(C.tue,ty-2,String(r.tue),2,15);
+  text(C.lst,ty,r.lst,1,9,'0.35 g');
+  if(r.eta)text(C.eta,ty,r.eta,1,9.5);
+  kl.forEach((k,j)=>text(C.kd,ty-j*lh,k.t,k.fn,k.sz,k.col));
+  el.forEach((t,j)=>text(C.ex,ty-j*lh,t,2,9.5));
+  y-=hgt};
+ for(const r of meta.rows)row(r);
+ if(meta.missing.length){if(y-40<BOT)newPage();y-=10;text(L,y-12,'Nicht auf der Karte gefunden (nicht in der Route):',2,10.5,'0.6 0.1 0.1 rg');y-=20;zebra=0;for(const r of meta.missing)row(r)}
+ pages.push(c);
+ const n=pages.length;return makePdf(pages.map((pc,i)=>pc+`BT 0.45 g /F1 8 Tf ${L} 26 Td ${pdfStr(meta.foot)} Tj ET\nBT 0.45 g /F1 8 Tf ${(R-tw(`Seite ${i+1} von ${n}`,8,false)).toFixed(2)} 26 Td ${pdfStr(`Seite ${i+1} von ${n}`)} Tj ET\n`));
+}
+const WDAY=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+let printing=false;
+async function printTour(){
+ if(printing)return;if(!S.stops.length){toast('Erst eine Liste laden');return}
+ if(busy){toast('Einen Moment – die Tour wird noch berechnet');return}
+ $('#mbar').hidden=true;printing=true;
+ try{
+  if(!running()&&!isOpt()){toast('Sortiere die Stopps …');await optimize(false);if(!isOpt()){toast('Sortieren hat nicht geklappt – Liste wird in der aktuellen Reihenfolge gedruckt')}}
+  const keep=S.set.time,est=!keep&&!running();if(est)S.set.time=wxDep();
+  let P;try{P=plan({noLate:!running()})}finally{S.set.time=keep}
+  const td=S.tourDate?new Date(S.tourDate):null;
+  const dTxt=td&&!isNaN(td)?`${WDAY[td.getDay()]}, ${td.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})}`:'';
+  const allE=S.stops.flatMap(s=>s.eggs||[]),z=S.stops.reduce((a,s)=>a+(s.paper||0),0);
+  const mk=(i,tue)=>{const s=S.stops[i];const ex=[];if(s.eggs&&s.eggs.length)ex.push('Eier: '+eggTxt(s.eggs).join(' + '));if(s.paper)ex.push('Zeitung'+(s.paper>1?' ×'+s.paper:''));
+   return{tue,lst:'('+s.nr+')',eta:P.eta[i]!=null?fmtT(P.eta[i]):'',name:pdfTxt(s.name||s.street),addr:pdfTxt([s.street,[s.zip,s.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')),note:pdfTxt(s.note),extra:ex.map(pdfTxt)}};
+  const rows=S.seq.filter(i=>S.stops[i].lat!=null).map(i=>mk(i,P.pos[i]??''));
+  const missing=S.seq.filter(i=>S.stops[i].lat==null).map(i=>mk(i,''));
+  const endTxt=S.set.endMode==='start'?'zurück zum Start':S.set.endMode==='addr'?(S.set.end||'eigene Adresse'):'beim letzten Stopp';
+  const sub=[`${rows.length} Stopps · ca. ${(P.km/1000).toFixed(1).replace('.',',')} km · Abfahrt ${fmtT(P.start)}${est?' (geplant)':''} · letzter Stopp ca. ${fmtT(P.lastEta??P.lastEnd)}`,
+   pdfTxt(`Start: ${S.set.start}  ·  Ende: ${endTxt}`)];
+  if(dayRule())sub.push(pdfTxt(dayLabel()));
+  if(allE.length||z)sub.push(pdfTxt(['Zum Einpacken:',allE.length?'Eier '+eggTxt(allE).join(', '):'',z?z+'× Zeitung':''].filter(Boolean).join(' ')));
+  const now=new Date();
+  const bytes=buildTourPdf(P,{title:'Tourliste'+(dTxt?' · '+dTxt:''),sub,rows,missing,foot:pdfTxt(`${S.name||'Tour'} · erstellt ${now.toLocaleDateString('de-DE')} ${now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} · Tüte = Reihenfolge, (Zahl) = Listen-Nr.`)});
+  const dd=td&&!isNaN(td)?td:now,iso=`${dd.getFullYear()}-${String(dd.getMonth()+1).padStart(2,'0')}-${String(dd.getDate()).padStart(2,'0')}`;
+  showPdf(new Blob([bytes],{type:'application/pdf'}),`Tourliste ${iso}.pdf`);
+ }catch(e){console.warn(e);toast('PDF konnte nicht erstellt werden')}
+ finally{printing=false}
+}
+let pdfUrl=null;
+function showPdf(blob,name){
+ if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(blob);
+ let b=$('#pdfbar');if(!b){b=document.createElement('div');b.id='pdfbar';b.className='bar pdfbar';document.body.appendChild(b)}
+ const file=new File([blob],name,{type:'application/pdf'}),canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+ b.innerHTML=`<span><b>Tourliste ist fertig</b> – ${esc(name)}</span><button class="btn pri" data-p="open">PDF öffnen</button>${canShare?'<button class="btn" data-p="share">Teilen</button>':''}<button class="btn" data-p="save">Speichern</button><button class="btn" data-p="x" aria-label="Schließen">✕</button>`;
+ b.hidden=false;
+ b.onclick=async e=>{const k=e.target.closest('button')?.dataset.p;if(!k)return;
+  if(k==='x'){b.hidden=true;return}
+  if(k==='share'){try{await navigator.share({files:[file],title:name})}catch(err){}return}
+  const a=document.createElement('a');a.href=pdfUrl;if(k==='save')a.download=name;else{a.target='_blank';a.rel='noopener'}document.body.appendChild(a);a.click();a.remove()};
+}
+$('#bPrint').onclick=printTour;
 $('#bOpt').onclick=()=>optimize(false);
 $('#bPlan').onclick=()=>{if(!S.stops.length)return;S.phase=running()?'plan':'run';if(running()&&S.startedAt==null)S.startedAt=nowMin();save();render();$('#mbar').hidden=true;toast(running()?'Auslieferung fortgesetzt':'Zurück in der Planung – deine Haken bleiben erhalten')};
 function setMapShown(on){if(!on)userMoved=false;document.body.classList.toggle('nomap',!on);$('#bMapT').textContent=on?'Karte aus':'Karte an';try{localStorage.setItem('tourplaner.nomap',on?'':'1')}catch(e){}if(on&&M&&M.resize)setTimeout(()=>{M.resize();if(!userMoved)fit();if(lineDirty)drawLine()},200);meWatch(on)}
@@ -1369,7 +1572,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=50;
+const APP_V=51;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
