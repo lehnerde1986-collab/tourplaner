@@ -1044,6 +1044,7 @@ $('#cur').addEventListener('click',e=>{
  else if(c==='print'){printTour()}
  else if(c==='start'){
   if(S.portal&&S.portal.kmStart==null){askKm('Kilometerstand bei Abfahrt',null,km=>{S.portal.kmStart=km;S.odoS=String(km);save();portalSend('start',km);const b=document.querySelector('#cur [data-c="start"]');if(b)b.click()});return}
+  if(!S.portal&&!kmAsked&&!String(S.odoS||'').trim()){askKm('Kilometerstand bei Abfahrt',null,km=>{if(km!=null){S.odoS=String(km);save()}kmAsked=true;const b=document.querySelector('#cur [data-c="start"]');if(b)b.click();kmAsked=false},true);return}
   setTimeout(wxUpdate,300);{const sd=$('#side');if(sd)sd.scrollTop=0;window.scrollTo(0,0)}setMapShown(false);S.phase='run';S.startedAt=nowMin();S.day=new Date().toDateString();S.last=null;focusIdx=null;selIdx=null;save();render();lineSoon();
   const n=curIdx();if(M&&n!=null)M.pan(S.stops[n].lat,S.stops[n].lng);
   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
@@ -1584,7 +1585,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=52;
+const APP_V=53;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
@@ -1649,12 +1650,13 @@ async function loadPortal(){
  if(M)M.line(null);save();render();portalUi();toast(`${stops.length} Stopps vom Portal geladen${j.test?' (Übungstour)':''} – Reihenfolge wie im Portal sortiert`);
  await geocodeAll();lineSoon();
 }
-function askKm(title,min,cb){
+let kmAsked=false;
+function askKm(title,min,cb,opt){
  const d=document.createElement('div');d.className='kmdlg';
- d.innerHTML=`<div class="kmbox" role="dialog" aria-modal="true"><b>${esc(title)}</b><p>Bitte den aktuellen Kilometerstand vom Tacho eintippen. Er wird ans Portal gemeldet.</p><input inputmode="numeric" autocomplete="off" placeholder="z. B. 123456"><div class="row"><button class="btn dark" data-k="ok">Weiter</button><button class="btn" data-k="no">Abbrechen</button></div></div>`;
+ d.innerHTML=`<div class="kmbox" role="dialog" aria-modal="true"><b>${esc(title)}</b><p>${opt?'Bitte den aktuellen Kilometerstand vom Tacho eintippen. Er landet in deiner Statistik und im Steuer-Export.':'Bitte den aktuellen Kilometerstand vom Tacho eintippen. Er wird ans Portal gemeldet.'}</p><input inputmode="numeric" autocomplete="off" placeholder="z. B. 123456"><div class="row"><button class="btn dark" data-k="ok">${opt?'Tour starten':'Weiter'}</button><button class="btn" data-k="${opt?'skip':'no'}">${opt?'Überspringen':'Abbrechen'}</button></div></div>`;
  document.body.appendChild(d);const inp=d.querySelector('input');setTimeout(()=>inp.focus(),50);
  const ok=()=>{const v=parseInt(inp.value.replace(/\D/g,''),10);if(isNaN(v)||v<=0){toast('Bitte eine Zahl eintragen');inp.focus();return}if(min!=null&&v<min){toast('Kleiner als bei der Abfahrt');return}d.remove();cb(v)};
- d.addEventListener('click',e=>{const k=e.target.dataset.k;if(k==='ok')ok();else if(k==='no'||e.target===d)d.remove()});
+ d.addEventListener('click',e=>{const k=e.target.dataset.k;if(k==='ok')ok();else if(k==='skip'){d.remove();cb(null)}else if(k==='no'||e.target===d)d.remove()});
  inp.addEventListener('keydown',e=>{if(e.key==='Enter')ok()});
 }
 $('#bPortalM').onclick=()=>{$('#mbar').hidden=true;loadPortal()};
