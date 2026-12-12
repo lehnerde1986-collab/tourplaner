@@ -17,9 +17,14 @@ jobs:
         with: { gradle-version: '8.9' }
       - name: Signier-Schlüssel holen
         id: key
-        env: { KS: '${{ secrets.ANDROID_KEYSTORE }}' }
+        env: { KS: '${{ secrets.ANDROID_KEYSTORE }}', KP: '${{ secrets.ANDROID_KEYSTORE_PASS }}' }
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > android/app/release.jks; echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "Kein Schlüssel hinterlegt – nur Prüfbau"; fi
+          if [ -n "$KS" ]; then
+            printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > android/app/release.jks || echo "::warning::Schluessel nicht lesbar (base64)"
+            echo "::warning::Schluessel-Datei $(stat -c %s android/app/release.jks) Bytes, sha $(sha256sum android/app/release.jks | cut -c1-12), Passwort-Laenge ${#KP}"
+            if keytool -list -keystore android/app/release.jks -storepass "$(printf '%s' "$KP" | tr -d ' \r\n\t')" >/dev/null 2>&1; then echo "::warning::Passwort passt"; else echo "::warning::Passwort passt NICHT zum Schluessel"; fi
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "Kein Schlüssel hinterlegt – nur Prüfbau"; fi
       - name: APK bauen
         working-directory: android
         env: { KS_PASS: '${{ secrets.ANDROID_KEYSTORE_PASS }}' }
