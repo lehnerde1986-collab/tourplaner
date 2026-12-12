@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     static final int REQ_FILE = 11, REQ_LOC = 12, REQ_NOTIF = 13;
 
     WebView web;
+    boolean pendingBubble = false;
+    android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     ValueCallback<Uri[]> fileCb;
     GeolocationPermissions.Callback geoCb;
     String geoOrigin;
@@ -67,6 +69,8 @@ public class MainActivity extends Activity {
                 openExternal(u.toString());
                 return true;
             }
+            @Override
+            public void onPageFinished(WebView v, String url) { if (pendingBubble) runBubble(0); }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -87,6 +91,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        if (getIntent() != null && getIntent().getBooleanExtra("bubble", false)) pendingBubble = true;
         if (b != null) web.restoreState(b); else web.loadUrl(HOME);
         firstStartChecks();
     }
@@ -166,7 +171,22 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
 
     @Override
-    protected void onNewIntent(Intent intent) { super.onNewIntent(intent); stopBubble(); }
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        stopBubble();
+        if (intent != null && intent.getBooleanExtra("bubble", false)) { pendingBubble = true; runBubble(0); }
+    }
+
+    // nach dem Zurückspringen über den Knopf: Stopp in der Web-App als geliefert markieren
+    void runBubble(int tries) {
+        if (!pendingBubble) return;
+        h.postDelayed(() -> web.evaluateJavascript("window.tpBubbleBack?tpBubbleBack():0", r -> {
+            if ("1".equals(r)) pendingBubble = false;
+            else if (tries < 12) runBubble(tries + 1);
+            else pendingBubble = false;
+        }), tries == 0 ? 250 : 700);
+    }
 
     @Override
     public void onBackPressed() {

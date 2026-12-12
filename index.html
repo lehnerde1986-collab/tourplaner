@@ -1016,6 +1016,7 @@ function navBurst(btn){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('a.navb');if(!b)return;
+ try{if(running()){S.navIdx=shownIdx();save()}}catch(err){}
  if(reduceMotion())return;
  e.preventDefault();const url=b.href;navBurst(b);
  try{navigator.vibrate&&navigator.vibrate(12)}catch(err){}
@@ -1341,6 +1342,10 @@ if(APP){
  const ov=()=>{try{$('#bOverlay').hidden=APP.overlayOk()}catch(e){}};ov();document.addEventListener('visibilitychange',ov);
  $('#bOverlay').onclick=()=>{$('#mbar').hidden=true;try{APP.askOverlay()}catch(e){}};
 }
+window.tpBubbleBack=()=>{ // Android-App: über den schwebenden Knopf zurück → Navigationsziel als geliefert markieren
+ const k=S.navIdx;if(k==null)return 1;S.navIdx=null;save();
+ if(!running()||!S.stops[k]||S.stops[k].done)return 1;
+ setTimeout(()=>{focusIdx=k;selIdx=null;render();const b=document.querySelector('#cur [data-c="done"]');if(b)b.click()},350);return 1};
 window.tpBack=()=>{const k=document.querySelector('.kmdlg,.wxpop');if(k){k.remove();return true}
  for(const id of ['#pdfbar','#stats','#mbar']){const el=$(id);if(el&&!el.hidden){el.hidden=true;return true}}return false};
 $('#bBackup').onclick=()=>{$('#mbar').hidden=true;saveNow();const d={};
@@ -1647,7 +1652,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=55;
+const APP_V=56;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();

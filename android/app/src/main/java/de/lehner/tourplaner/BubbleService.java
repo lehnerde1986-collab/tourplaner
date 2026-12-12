@@ -94,18 +94,22 @@ public class BubbleService extends Service {
 
     void addBubble() {
         bubble = new FrameLayout(this);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(Color.WHITE);
-        bg.setStroke((int) dp(3), 0xFF1A73E8);
-        bubble.setBackground(bg);
+        bubble.addView(new RingView(this), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        bubble.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
         bubble.setElevation(dp(8));
         ImageView img = new ImageView(this);
         img.setImageResource(R.drawable.bubble_logo);
-        img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int pad = (int) dp(7);
-        img.setPadding(pad, pad, pad, pad);
-        bubble.addView(img, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        img.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
+        img.setClipToOutline(true);
+        FrameLayout.LayoutParams il = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        int m = (int) dp(6.5f);
+        il.setMargins(m, m, m, m);
+        bubble.addView(img, il);
         bubble.setContentDescription("Zurück zur Liefer-App");
         lp = new WindowManager.LayoutParams(0, 0,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -148,8 +152,24 @@ public class BubbleService extends Service {
         try { wm.addView(bubble, lp); } catch (Exception e) { bubble = null; }
     }
 
+    // Ring in den vier Google-Farben
+    class RingView extends View {
+        final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.RectF r = new android.graphics.RectF();
+        final int[] cols = {0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853};
+        RingView(Context c) { super(c); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), hh = getHeight(), sw = dp(4.5f);
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(Color.WHITE);
+            c.drawOval(0, 0, w, hh, p);
+            p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(sw); p.setStrokeCap(android.graphics.Paint.Cap.BUTT);
+            r.set(sw / 2, sw / 2, w - sw / 2, hh - sw / 2);
+            for (int k = 0; k < 4; k++) { p.setColor(cols[k]); c.drawArc(r, -135 + k * 90, 90.5f, false, p); }
+        }
+    }
+
     void backToApp() {
-        try { startActivity(backIntent()); } catch (Exception ignored) {}
+        try { startActivity(backIntent().putExtra("bubble", true)); } catch (Exception ignored) {}
         stopSelf();
     }
 
