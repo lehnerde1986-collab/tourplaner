@@ -29,7 +29,14 @@ jobs:
           else echo "Kein Schlüssel hinterlegt – nur Prüfbau"; fi
       - name: APK bauen
         working-directory: android
-        run: gradle --no-daemon assembleRelease -PvCode=${{ github.run_number }}
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease -PvCode=${{ github.run_number }} 2>&1 | tee ../build.log
+      - name: Fehler anzeigen
+        if: failure()
+        shell: bash
+        run: grep -E -A6 "What went wrong|error:|Exception" build.log | head -30 | sed 's/^/::warning::/' || true
       - name: APK umbenennen
         run: cp android/app/build/outputs/apk/release/app-release.apk Tourplaner.apk
       - name: Veröffentlichen
