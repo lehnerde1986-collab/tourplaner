@@ -130,7 +130,9 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .kmbox{background:var(--bg,#fff);color:var(--ink,#202124);border-radius:18px;padding:18px;max-width:360px;width:100%;display:grid;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .kmbox b{font-size:18px}.kmbox p{margin:0;font-size:14px;color:var(--mute,#5f6368)}
 .kmbox input{min-height:48px;font-size:22px;padding:8px 12px;border-radius:12px;border:1px solid var(--line,#dadce0);background:var(--bg,#fff);color:inherit}
-.kmbox .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kmbox .row{display:flex;flex-wrap:wrap;gap:8px}.kmbox .row .btn{flex:1 1 auto;min-height:48px;justify-content:center;text-align:center;white-space:normal;line-height:1.2;padding:10px 14px}
+.kmbox label{display:grid;gap:4px;font-size:14px;color:var(--mute,#5f6368)}.kmbox .kmcalc{font-size:14px;color:var(--ink,#202124);font-weight:600}.kmbox .kmcalc.warn{color:#c5221f}
+#sList li[data-id]{cursor:pointer}
 .odo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
 .odo label{display:grid;gap:3px;font-size:12.5px;color:var(--mute)}.odo small{font-size:11px}
 .odo input{min-height:42px;font-size:16px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -1051,6 +1053,8 @@ $('#cur').addEventListener('click',e=>{
   if(!reduceMotion()){const el=$('#cur');el.classList.add('in');setTimeout(()=>el.classList.remove('in'),520)}
   toast('Gute Fahrt! Die Zeiten laufen ab jetzt mit.')}
  else if(c==='finish'){
+  {const oS=kmNum(($('#odoS')||{}).value),oE=kmNum(($('#odoE')||{}).value);let calc=0;try{const dn=S.stops.map((x,j)=>[x,j]).filter(([x])=>x.done&&x.lat!=null&&x.doneAt!=null).sort((p,q)=>p[0].doneAt-q[0].doneAt);let pv='S';for(const[,j]of dn){calc+=leg(pv,j).dist;pv=j}}catch(err){}
+   const w=kmCheck(oS,oE,calc/1000);if(w&&!b.dataset.kmok){b.dataset.kmok=1;toast(w+' Nochmal tippen zum Abschließen.');const f=$('#odoE');if(f)f.focus();return}}
   if(S.portal){const v=parseInt(String(($('#odoE')||{}).value||'').replace(/\D/g,''),10);
    if(isNaN(v)){toast('Bitte den Kilometerstand am Ende eintragen');const f=$('#odoE');if(f)f.focus();return}
    if(S.portal.kmStart!=null&&v<S.portal.kmStart){toast('Der Kilometerstand am Ende ist kleiner als bei der Abfahrt');return}
@@ -1410,6 +1414,29 @@ const STK='tourplaner.stats';
 const loadStats=()=>{try{return JSON.parse(localStorage.getItem(STK)||'[]')}catch(e){return[]}};
 const saveStats=a=>{try{localStorage.setItem(STK,JSON.stringify(a))}catch(e){}};
 const KM_SATZ=0.30;
+
+const kmNum=v=>{const x=parseInt(String(v??'').replace(/\D/g,''),10);return isNaN(x)?null:x};
+function kmCheck(oS,oE,calc){ // Plausibilitätsprüfung Tacho gegen berechnete Strecke
+ if(oS==null||oE==null)return'';if(oE<=oS)return'Der Stand am Ende ist nicht größer als bei der Abfahrt.';
+ const d=oE-oS;if(calc>0&&(d>calc*2.5+30||d<calc*0.4))return`Laut Tacho ${d.toLocaleString('de-DE')} km, berechnet waren aber nur ca. ${Math.round(calc)} km – bitte prüfen, ob eine Zahl vertippt ist.`;return'';
+}
+function editStat(id){
+ const a=loadStats(),e=a.find(x=>String(x.id)===String(id));if(!e)return;
+ const d=document.createElement('div');d.className='kmdlg';
+ d.innerHTML=`<div class="kmbox" role="dialog" aria-modal="true"><b>Kilometerstand korrigieren</b><p>${esc(wDE(e.date))}, ${esc(dDE(e.date))} · berechnet ca. ${nDE(e.km)} km</p>
+  <label>km-Stand bei Abfahrt<input id="eS" inputmode="numeric" autocomplete="off" value="${e.odoS??''}"></label>
+  <label>km-Stand am Ende<input id="eE" inputmode="numeric" autocomplete="off" value="${e.odoE??''}"></label>
+  <div class="kmcalc" id="eC"></div>
+  <div class="row"><button class="btn dark" data-k="ok">Speichern</button><button class="btn" data-k="no">Abbrechen</button></div></div>`;
+ document.body.appendChild(d);
+ const upd=()=>{const s=kmNum(d.querySelector('#eS').value),t=kmNum(d.querySelector('#eE').value),c=d.querySelector('#eC'),w=kmCheck(s,t,e.km);
+  c.className='kmcalc'+(w?' warn':'');c.textContent=w||(s!=null&&t!=null?`Gefahren laut Tacho: ${(t-s).toLocaleString('de-DE')} km`:'Ohne beide Stände zählt die berechnete Strecke.')};
+ d.addEventListener('input',upd);upd();
+ d.onclick=ev=>{const k=ev.target.dataset.k;if(k==='no'||ev.target===d){d.remove();return}if(k!=='ok')return;
+  const s=kmNum(d.querySelector('#eS').value),t=kmNum(d.querySelector('#eE').value);
+  if(s!=null&&t!=null&&t<=s){toast('Der Stand am Ende muss größer sein als bei der Abfahrt');return}
+  e.odoS=s;e.odoE=t;saveStats(a);d.remove();renderStats();toast('Kilometer korrigiert')};
+}
 function recordTour(){
  if(!S.startedAt&&S.startedAt!==0)return;
  const dn=S.stops.map((s,i)=>[s,i]).filter(([s])=>s.done&&s.lat!=null&&s.doneAt!=null).sort((a,b)=>a[0].doneAt-b[0].doneAt);
@@ -1461,7 +1488,7 @@ $('#sClose').onclick=()=>{$('#stats').hidden=true};
 $('#sYear').onchange=renderStats;$('#sMonth').onchange=renderStats;
 $('#sExp').onclick=exportStats;
 $('#stats').addEventListener('click',e=>{if(e.target.id==='stats'){$('#stats').hidden=true;return}
- const d=e.target.closest('[data-del]');if(!d)return;
+ const d=e.target.closest('[data-del]');if(!d){const li=e.target.closest('li[data-id]');if(li)editStat(li.dataset.id);return}
  if(!d.dataset.c){d.dataset.c=1;d.textContent='Löschen?';d.classList.add('sure');setTimeout(()=>{if(d.isConnected){delete d.dataset.c;d.textContent='✕';d.classList.remove('sure')}},3000);return}
  saveStats(loadStats().filter(x=>String(x.id)!==d.dataset.del));renderStats();toast('Eintrag gelöscht')});
 document.addEventListener('input',e=>{if(e.target.id==='odoS')S.odoS=e.target.value});
@@ -1620,7 +1647,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=54;
+const APP_V=55;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
