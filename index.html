@@ -404,7 +404,7 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
 <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bPortalM" hidden>Tour aus dem Portal laden</button><button class="btn sm" id="bStats">Statistik</button><button class="btn sm pri" id="bPrint">Drucken (PDF)</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm" id="bPortalX" hidden>Portal-Verbindung trennen</button><button class="btn sm pri" id="mok">Schließen</button></div>
+   <button class="btn sm" id="bPortalM" hidden>Tour aus dem Portal laden</button><button class="btn sm" id="bStats">Statistik</button><button class="btn sm pri" id="bPrint">Drucken (PDF)</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm" id="bPortalX" hidden>Portal-Verbindung trennen</button><button class="btn sm" id="bOverlay" hidden>Zurück-Knopf über Maps erlauben</button><button class="btn sm" id="bBackup">Daten sichern</button><button class="btn sm" id="bRestore">Daten übernehmen</button><input type="file" id="fRestore" accept=".json,application/json" hidden><button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="stats" id="stats" hidden role="dialog" aria-label="Statistik"><div class="sp">
  <div class="sh"><b>Statistik</b><select id="sMonth" aria-label="Monat"></select><select id="sYear" aria-label="Jahr"></select><button class="btn sm" id="sClose">Schließen</button></div>
  <div class="stiles" id="sTiles"></div>
@@ -433,7 +433,8 @@ const running=()=>S.phase==='run';
 if(S.phase==='run'&&S.day&&S.day!==new Date().toDateString()){S.startedAt=null;(S.stops||[]).forEach(s=>{if(s.done)s.doneAt=null})}
 (S.stops||[]).forEach((s,i)=>{if(s.nr==null)s.nr=i+1});
 let GC={};try{GC=JSON.parse(localStorage.getItem(GKEY)||'{}')}catch(e){}
-let saveT=0;const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const APP=window.TPApp||null;
+let saveT=0;const saveNow=()=>{clearTimeout(saveT);saveT=0;if(window.__noSave)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const save=()=>{if(!saveT)saveT=setTimeout(saveNow,250)};
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow()});
 const saveGC=()=>{try{localStorage.setItem(GKEY,JSON.stringify(GC))}catch(e){}};
@@ -1312,15 +1313,50 @@ let pdfUrl=null;
 function showPdf(blob,name){
  if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(blob);
  let b=$('#pdfbar');if(!b){b=document.createElement('div');b.id='pdfbar';b.className='bar pdfbar';document.body.appendChild(b)}
- const file=new File([blob],name,{type:'application/pdf'}),canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+ const file=new File([blob],name,{type:'application/pdf'}),canShare=!!APP||!!(navigator.canShare&&navigator.canShare({files:[file]}));
  b.innerHTML=`<span><b>Tourliste ist fertig</b> – ${esc(name)}</span><button class="btn pri" data-p="open">PDF öffnen</button>${canShare?'<button class="btn" data-p="share">Teilen</button>':''}<button class="btn" data-p="save">Speichern</button><button class="btn" data-p="x" aria-label="Schließen">✕</button>`;
  b.hidden=false;
  b.onclick=async e=>{const k=e.target.closest('button')?.dataset.p;if(!k)return;
   if(k==='x'){b.hidden=true;return}
+  if(APP){deliver(blob,name,k);return}
   if(k==='share'){try{await navigator.share({files:[file],title:name})}catch(err){}return}
   const a=document.createElement('a');a.href=pdfUrl;if(k==='save')a.download=name;else{a.target='_blank';a.rel='noopener'}document.body.appendChild(a);a.click();a.remove()};
 }
 $('#bPrint').onclick=printTour;
+
+/* ===== Android-App (WebView) – Brücke ===== */
+function deliver(blob,name,mode){
+ if(APP){const r=new FileReader();r.onload=()=>{try{APP.saveFile(name,blob.type||'application/octet-stream',String(r.result).split(',')[1]||'',mode)}catch(e){toast('Datei konnte nicht übergeben werden')}};r.readAsDataURL(blob);return}
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;if(mode==='open'){a.target='_blank';a.rel='noopener'}else a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
+if(APP){
+ document.documentElement.classList.add('inapp');
+ document.addEventListener('click',e=>{if(e.defaultPrevented)return;const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;const h=a.href||'';if(/^https?:/i.test(h)&&!h.startsWith(location.origin)){e.preventDefault();e.stopPropagation();try{APP.openUrl(h)}catch(err){location.href=h}}},true);
+ const bars=()=>{try{const r=document.body.classList.contains('running');APP.setBar(r?'#1c2023':'#eeeae2',r)}catch(e){}};
+ new MutationObserver(bars).observe(document.body,{attributes:true,attributeFilter:['class']});bars();
+ const ov=()=>{try{$('#bOverlay').hidden=APP.overlayOk()}catch(e){}};ov();document.addEventListener('visibilitychange',ov);
+ $('#bOverlay').onclick=()=>{$('#mbar').hidden=true;try{APP.askOverlay()}catch(e){}};
+}
+window.tpBack=()=>{const k=document.querySelector('.kmdlg,.wxpop');if(k){k.remove();return true}
+ for(const id of ['#pdfbar','#stats','#mbar']){const el=$(id);if(el&&!el.hidden){el.hidden=true;return true}}return false};
+$('#bBackup').onclick=()=>{$('#mbar').hidden=true;saveNow();const d={};
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('tourplaner.'))d[k]=localStorage.getItem(k)}
+ const t=new Date(),n=`Tourplaner-Daten ${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}.json`;
+ deliver(new Blob([JSON.stringify({app:'tourplaner',v:1,at:t.toISOString(),data:d})],{type:'application/json'}),n,APP?'share':'save');
+ toast('Datensicherung erstellt – enthält Touren, Statistik, Pins und Einstellungen')};
+$('#bRestore').onclick=()=>{$('#mbar').hidden=true;$('#fRestore').value='';$('#fRestore').click()};
+$('#fRestore').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const j=JSON.parse(await f.text());if(!j||j.app!=='tourplaner'||!j.data)throw 0;
+  if(!confirm('Daten aus der Sicherung übernehmen? Die Daten, die jetzt in dieser App sind, werden ersetzt.'))return;
+  window.__noSave=true;for(const k of Object.keys(localStorage))if(k.startsWith('tourplaner.'))localStorage.removeItem(k);
+  for(const[k,v]of Object.entries(j.data))if(k.startsWith('tourplaner.'))localStorage.setItem(k,v);
+  toast('Daten übernommen');setTimeout(()=>location.reload(),400)}
+ catch(err){toast('Das ist keine Tourplaner-Datensicherung')}};
+if(APP){try{if(!localStorage.getItem('tourplaner.appwelcome')){localStorage.setItem('tourplaner.appwelcome','1');
+ const empty=!localStorage.getItem('tourplaner.stats')&&!localStorage.getItem('tourplaner.gkey')&&!S.stops.length;
+ if(empty)setTimeout(()=>{const d=document.createElement('div');d.className='kmdlg';
+  d.innerHTML=`<div class="kmbox" role="dialog" aria-modal="true"><b>Willkommen in der Tourplaner-App!</b><p>Möchtest du deine Daten aus der bisherigen App übernehmen – Statistik, gemerkte Pins, Google-Schlüssel und Einstellungen?<br><br>Dafür vorher in der alten App unter „Mehr“ auf „Daten sichern“ tippen.</p><div class="row"><button class="btn dark" data-k="ok">Sicherung auswählen</button><button class="btn" data-k="no">Später</button></div></div>`;
+  document.body.appendChild(d);d.onclick=e=>{const k=e.target.dataset.k;if(k==='ok'){d.remove();$('#fRestore').value='';$('#fRestore').click()}else if(k==='no'||e.target===d)d.remove()}},900)}}catch(e){}}
 $('#bOpt').onclick=()=>optimize(false);
 $('#bPlan').onclick=()=>{if(!S.stops.length)return;S.phase=running()?'plan':'run';if(running()&&S.startedAt==null)S.startedAt=nowMin();save();render();$('#mbar').hidden=true;toast(running()?'Auslieferung fortgesetzt':'Zurück in der Planung – deine Haken bleiben erhalten')};
 function setMapShown(on){if(!on)userMoved=false;document.body.classList.toggle('nomap',!on);$('#bMapT').textContent=on?'Karte aus':'Karte an';try{localStorage.setItem('tourplaner.nomap',on?'':'1')}catch(e){}if(on&&M&&M.resize)setTimeout(()=>{M.resize();if(!userMoved)fit();if(lineDirty)drawLine()},200);meWatch(on)}
@@ -1357,7 +1393,7 @@ $('#mok').onclick=()=>{$('#mbar').hidden=true};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Zeitung;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.paper||'',s.note].map(q).join(';')})];
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download=(S.name||'Tour')+' Reihenfolge.csv';a.click();
+ deliver(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}),(S.name||'Tour')+' Reihenfolge.csv','save');
 };
 let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);S.phase='empty';save();selIdx=null;focusIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;clearUi();homeView();toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
  b.dataset.c=1;b.textContent='Wirklich löschen?';clearTimeout(rstT);rstT=setTimeout(()=>{delete b.dataset.c;b.textContent='Tour löschen'},3000)};
@@ -1416,8 +1452,7 @@ function exportStats(){
   return[n+1,dDE(e.date),wDE(e.date),fmtT(e.start),fmtT(e.end),fmtD2(e.dur),e.dur,e.from,e.to,e.route,'Lieferfahrt (Auslieferung Backwaren)',e.stops,nDE(e.km),e.odoS??'',e.odoE??'',tk==null?'':nDE(tk,0),nDE(ak),nDE(ak*KM_SATZ,2),tk==null?'Routenberechnung ('+e.src+')':'Tacho']});
  rows.push(['Summe','','','','',fmtD2(sm),sm,'','','','',ss,'','','','',nDE(sk),nDE(se,2),'']);
  const csv='﻿'+[head,...rows].map(r=>r.map(q).join(';')).join('\r\n');
- const b=new Blob([csv],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),l=document.createElement('a');
- l.href=u;l.download=`Tourplaner Fahrten ${mo==='all'?y:String(+mo+1).padStart(2,'0')+'-'+y}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+ deliver(new Blob([csv],{type:'text/csv;charset=utf-8'}),`Tourplaner Fahrten ${mo==='all'?y:String(+mo+1).padStart(2,'0')+'-'+y}.csv`,'save');
  toast(`${a.length} Touren exportiert`);
 }
 const fmtD2=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
