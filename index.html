@@ -49,6 +49,7 @@ header #bMenu{height:var(--hh);min-height:var(--hh)}
 #lasso{position:absolute;inset:0;z-index:600;touch-action:none;display:none;cursor:crosshair}
 #lasso.on{display:block}
 #lasso svg{width:100%;height:100%}
+body.lassofs .mapwrap{position:fixed!important;inset:0;z-index:960;height:auto!important;margin:0;border:0}body.lassofs .grip{display:none}
 .bar{position:absolute;left:10px;right:10px;top:10px;z-index:700;background:var(--card);border-radius:12px;padding:10px 12px;
  box-shadow:0 4px 18px #0003;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
 .bar[hidden]{display:none}
@@ -541,7 +542,7 @@ let GKEY_V='',GFAIL='';try{GKEY_V=localStorage.getItem(GKK)||'';GFAIL=localStora
 const pinHtml=(label,c,cls='',img)=>img?`<div class="pinlogo"><img src="${img}" alt=""></div>`:`<div class="pin ${cls}" style="--c:${c}"><span>${esc(label)}</span></div>`;
 function leafletAdapter(){
  $('#map').innerHTML='';
- const map=L.map('map',{zoomControl:false}).setView([48.42,9.25],10);
+ const map=L.map('map',{zoomControl:false,zoomSnap:0}).setView([48.42,9.25],10);
  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
  L.control.zoom({position:'bottomright'}).addTo(map);
  const lL=L.layerGroup().addTo(map),mL=L.layerGroup().addTo(map);let me=null;
@@ -553,6 +554,7 @@ function leafletAdapter(){
   fit(b){map.invalidateSize();if(b.length>1)map.fitBounds(b,{paddingTopLeft:[28,52],paddingBottomRight:[28,18],maxZoom:15});else if(b.length)map.setView(b[0],14)},
   pan(a,b){map.panTo([a,b])},view(a,b,z){map.setView([a,b],z)},
   px(a,b){const p=map.latLngToContainerPoint([a,b]);return{x:p.x,y:p.y}},
+  zoomTo(z){map.setZoom(z,{animate:false})},panBy(dx,dy){map.panBy([dx,dy],{animate:false})},
   onClick(cb){map.on('click',e=>cb(e.latlng.lat,e.latlng.lng))},
   resize(){map.invalidateSize()},
   getView(){const c=map.getCenter();return{lat:c.lat,lng:c.lng,z:map.getZoom()}},
@@ -574,6 +576,7 @@ function googleAdapter(){
   fit(b){if(b.length>1){const bb=new g.LatLngBounds();b.forEach(p=>bb.extend({lat:p[0],lng:p[1]}));map.fitBounds(bb,{top:52,right:28,bottom:18,left:28});if(g.event)g.event.addListenerOnce(map,'idle',()=>{if(map.getZoom()>15)map.setZoom(15)})}else if(b.length){map.setCenter({lat:b[0][0],lng:b[0][1]});map.setZoom(14)}},
   pan(a,b){map.panTo({lat:a,lng:b})},view(a,b,z){map.setCenter({lat:a,lng:b});map.setZoom(z)},
   px(a,b){const pr=ov.getProjection();if(!pr)return{x:-1e5,y:-1e5};const p=pr.fromLatLngToContainerPixel(new g.LatLng(a,b));return{x:p.x,y:p.y}},
+  zoomTo(z){map.setZoom(z)},panBy(dx,dy){map.panBy(dx,dy)},
   onClick(cb){map.addListener('click',e=>cb(e.latLng.lat(),e.latLng.lng()))},
   resize(){},
   getView(){const c=map.getCenter();return c?{lat:c.lat(),lng:c.lng(),z:map.getZoom()}:null},
@@ -1095,10 +1098,20 @@ $('#pcan').onclick=()=>{placing=null;$('#pbar').hidden=true;if(running())setMapS
 /* ---------- Einkreisen ---------- */
 const lz=$('#lasso'),lp=$('#lp');let lpts=[],drawing=false;
 const nextG=()=>Math.max(0,...S.stops.map(s=>s.g||0))+1;
-function lassoMode(on){if(on&&!hasL)return;lz.classList.toggle('on',on);$('#lbar').hidden=!on;$('#lg').textContent=nextG();lp.setAttribute('d','')}
+function lassoMode(on){if(on&&!hasL)return;lz.classList.toggle('on',on);$('#lbar').hidden=!on;$('#lg').textContent=nextG();lp.setAttribute('d','');
+ // beim Einkreisen: Karte über den ganzen Bildschirm
+ document.body.classList.toggle('lassofs',on);setTimeout(()=>{if(M&&M.resize)M.resize();fit(true)},80)}
+// zwei Finger im Einkreis-Modus: Karte zoomen und verschieben statt zeichnen
+const ptrs=new Map();let pinch=null,blockDraw=false;
+const midDist=()=>{const [a,b]=[...ptrs.values()];return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1}};
 const cpt=e=>{const r=lz.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-lz.addEventListener('pointerdown',e=>{e.preventDefault();drawing=true;lpts=[cpt(e)];lz.setPointerCapture(e.pointerId)});
-lz.addEventListener('pointermove',e=>{if(!drawing)return;const p=cpt(e),l=lpts[lpts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])<4)return;lpts.push(p);
+lz.addEventListener('pointerdown',e=>{e.preventDefault();ptrs.set(e.pointerId,cpt(e));try{lz.setPointerCapture(e.pointerId)}catch(err){}
+ if(ptrs.size===1&&!blockDraw){drawing=true;lpts=[cpt(e)];return}
+ if(ptrs.size===2&&M&&M.getView&&M.zoomTo){drawing=false;lp.setAttribute('d','');blockDraw=true;const v=M.getView(),m=midDist();if(v)pinch={z0:v.z,d0:m.d,last:m}}});
+lz.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,cpt(e));
+ if(pinch&&ptrs.size>=2){const m=midDist(),z=Math.max(3,Math.min(20,pinch.z0+Math.log2(m.d/pinch.d0)));M.zoomTo(z);
+  const dx=pinch.last.x-m.x,dy=pinch.last.y-m.y;if(Math.abs(dx)+Math.abs(dy)>0.5&&M.panBy)M.panBy(dx,dy);pinch.last=m;return}
+ if(!drawing)return;const p=cpt(e),l=lpts[lpts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])<4)return;lpts.push(p);
  lp.setAttribute('d','M'+lpts.map(p=>p.join(' ')).join('L'))});
 const inside=(x,y,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[xi,yi]=poly[i],[xj,yj]=poly[j];
  if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
@@ -1110,7 +1123,9 @@ function lassoEnd(){if(!drawing)return;drawing=false;
  if(k){save();render();toast(`${k} Stopp${k>1?'s':''} → Gruppe ${g}`)}else toast('Keine Stopps eingekreist');
  $('#lg').textContent=nextG();setTimeout(()=>lp.setAttribute('d',''),500);
 }
-lz.addEventListener('pointerup',lassoEnd);lz.addEventListener('pointercancel',lassoEnd);
+const ptrUp=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2){pinch=null;if(M&&M.getView){userMoved=true}}if(!ptrs.size)blockDraw=false;return}
+ if(!ptrs.size)blockDraw=false;lassoEnd()};
+lz.addEventListener('pointerup',ptrUp);lz.addEventListener('pointercancel',ptrUp);
 $('#bLasso').onclick=()=>{if(document.body.classList.contains('nomap'))setMapShown(true);if(!S.stops.some(s=>s.lat!=null)){toast('Erst eine Tour laden');return}lassoMode(true)};
 $('#lok').onclick=()=>{lassoMode(false);toast('Gruppen gesetzt – jetzt „Optimieren“ tippen')};
 $('#lclr').onclick=()=>{S.stops.forEach(s=>s.g=0);save();render();$('#lg').textContent=1;toast('Gruppen gelöscht')};
@@ -1672,7 +1687,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=70;
+const APP_V=71;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
