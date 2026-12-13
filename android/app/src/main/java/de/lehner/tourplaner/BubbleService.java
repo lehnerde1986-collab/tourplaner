@@ -96,12 +96,19 @@ public class BubbleService extends Service {
         bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int w = bubble.getMeasuredWidth(), hh = bubble.getMeasuredHeight();
         lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-        float fx = prefs.getFloat("vx", 0f), fy = prefs.getFloat("vy", -1f);
+        float fx = prefs.getFloat("wx", 0f), fy = prefs.getFloat("wy", -1f);
         int maxX = Math.max(0, m.widthPixels - w), maxY = Math.max(0, m.heightPixels - hh);
-        lp.x = fx >= 0.5f ? maxX : 0;
+        int side = (int) dp(3); // sichtbarer Rand = gleicher Abstand wie die grüne Google-Leiste (ca. 7 dp)
+        lp.x = fx >= 0.5f ? maxX - side : side;
         // Standard: links, unter dem grünen Abbiegebalken und dem Hinweis „Dann:“
-        lp.y = fy < 0 ? Math.round(m.heightPixels * 0.30f) : Math.round(fy * maxY);
+        // Standard: direkt unter der grünen Abbiegeleiste, mit demselben Abstand wie die Leiste zur Statusleiste
+        lp.y = fy < 0 ? (int) (statusBar() + dp(141) - dp(10)) : Math.round(fy * maxY);
         lp.y = Math.max(0, Math.min(maxY, lp.y));
+    }
+
+    int statusBar() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : (int) dp(24);
     }
 
     void setTexts() {
@@ -153,7 +160,7 @@ public class BubbleService extends Service {
         box.setElevation(dp(8));
         bubble = new FrameLayout(this);
         int sp = (int) dp(10);
-        bubble.setPadding(sp, sp, sp, sp + (int) dp(4));
+        bubble.setPadding((int) dp(4), sp, (int) dp(4), sp + (int) dp(4));
         bubble.setClipToPadding(false);
         bubble.addView(box);
         bubble.setContentDescription("Zurück zur Liefer-App");
@@ -187,7 +194,7 @@ public class BubbleService extends Service {
                             int w = bubble.getWidth(), hh = bubble.getHeight();
                             float fx = (lp.x + w / 2f) < m.widthPixels / 2f ? 0f : 1f; // an den Rand schnappen
                             float fy = Math.max(0f, Math.min(1f, lp.y / (float) Math.max(1, m.heightPixels - hh)));
-                            prefs.edit().putFloat("vx", fx).putFloat("vy", fy).apply();
+                            prefs.edit().putFloat("wx", fx).putFloat("wy", fy).apply();
                             place();
                             try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
                         }
