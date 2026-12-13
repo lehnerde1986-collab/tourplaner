@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     static final int REQ_FILE = 11, REQ_LOC = 12, REQ_NOTIF = 13;
 
     WebView web;
-    static String infoBag = "", infoRest = "";
+    static String infoBag = "", infoRest = "", infoTotal = "";
     boolean pendingBubble = false;
     android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     ValueCallback<Uri[]> fileCb;
@@ -169,6 +169,7 @@ public class MainActivity extends Activity {
         Intent s = new Intent(this, BubbleService.class);
         s.putExtra("bag", infoBag);
         s.putExtra("rest", infoRest);
+        s.putExtra("total", infoTotal);
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
         } catch (Exception ignored) {}
@@ -270,6 +271,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
         @JavascriptInterface public void saveFile(String name, String mime, String b64, String mode) { runOnUiThread(() -> MainActivity.this.saveFile(name, mime, b64, mode)); }
         @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; }
+        @JavascriptInterface public void setInfo3(String bag, String rest, String total) { setInfo(bag, rest); infoTotal = total == null ? "" : total; }
         @JavascriptInterface public boolean overlayOk() { return Settings.canDrawOverlays(MainActivity.this); }
         @JavascriptInterface public void askOverlay() { runOnUiThread(() -> MainActivity.this.askOverlay(true)); }
         @JavascriptInterface public void setBar(String hex, boolean dark) {
