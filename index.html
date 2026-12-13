@@ -1665,13 +1665,14 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=59;
+const APP_V=61;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
   if(j.v>APP_V){
    let tried=0;try{tried=+sessionStorage.getItem('tp.upd')||0}catch(e){}
    if(auto&&tried<j.v){try{sessionStorage.setItem('tp.upd',j.v)}catch(e){}doUpdate();return}
+   if(tried>=j.v)return; // schon einmal neu geladen und trotzdem alt → nicht endlos nachfragen
    $('#upd').hidden=false}}catch(e){}
 }
 async function doUpdate(){
@@ -1680,7 +1681,7 @@ async function doUpdate(){
  try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
  saveNow();setTimeout(()=>location.reload(),400);
 }
-$('#updb').onclick=doUpdate;
+$('#updb').onclick=()=>{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{try{sessionStorage.setItem('tp.upd',j.v)}catch(e){}}).catch(()=>{}).finally(doUpdate)};
 
 /* ---------- Haustürbäcker-Portal: Tour abholen, Start/Ende melden ---------- */
 const PKEY='tourplaner.portal',OKEY='tourplaner.outbox';
