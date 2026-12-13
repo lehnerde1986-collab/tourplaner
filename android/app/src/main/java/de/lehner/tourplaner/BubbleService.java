@@ -12,7 +12,6 @@ import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
 import android.provider.Settings;
@@ -22,7 +21,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 
 public class BubbleService extends Service {
     static final String CH = "tour";
@@ -282,7 +280,7 @@ public class BubbleService extends Service {
         }
     }
 
-    // dunkler Knopf: Rahmen oben blau, rechts rot, unten gelb, links grün; Lichtkante oben
+    // durchsichtiger Knopf: Rahmen oben blau, rechts rot, unten gelb, links grün
     class KnobBg extends android.graphics.drawable.Drawable {
         final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         final float r, bw;
