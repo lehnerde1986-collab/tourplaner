@@ -161,9 +161,10 @@ public class BubbleService extends Service {
         bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int hh = bubble.getMeasuredHeight();
         lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-        // fest: links mit demselben Randabstand wie die km/h-Anzeige (ca. 12 dp), senkrecht in der Mitte
+        // fest: links mit demselben Randabstand wie die km/h-Anzeige (ca. 12 dp);
+        // Oberkante des Knopfs bei knapp einem Drittel der Bildschirmhöhe (wie von Dennis markiert)
         lp.x = (int) (dp(12) - dp(9));
-        lp.y = Math.max(0, (m.heightPixels - hh) / 2);
+        lp.y = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.325f - dp(14))));
     }
 
     int statusBar() {
