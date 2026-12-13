@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     static final int REQ_FILE = 11, REQ_LOC = 12, REQ_NOTIF = 13;
 
     WebView web;
-    static String infoBag = "", infoRest = "", infoTotal = "";
+    static String infoBag = "", infoRest = "", infoTotal = "", infoEta = "";
     static double infoLat = Double.NaN, infoLng = Double.NaN;
     boolean pendingBubble = false;
     android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -171,6 +171,7 @@ public class MainActivity extends Activity {
         s.putExtra("bag", infoBag);
         s.putExtra("rest", infoRest);
         s.putExtra("total", infoTotal);
+        s.putExtra("eta", infoEta);
         s.putExtra("lat", infoLat);
         s.putExtra("lng", infoLng);
         try {
@@ -276,6 +277,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; infoLat = Double.NaN; infoLng = Double.NaN; }
         @JavascriptInterface public void setInfo3(String bag, String rest, String total) { setInfo(bag, rest); infoTotal = total == null ? "" : total; }
         @JavascriptInterface public void setDest(double lat, double lng) { infoLat = lat; infoLng = lng; }
+        @JavascriptInterface public void setEta(String e) { infoEta = e == null ? "" : e; }
         @JavascriptInterface public boolean overlayOk() { return Settings.canDrawOverlays(MainActivity.this); }
         @JavascriptInterface public void askOverlay() { runOnUiThread(() -> MainActivity.this.askOverlay(true)); }
         @JavascriptInterface public void setBar(String hex, boolean dark) {

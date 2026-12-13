@@ -68,6 +68,7 @@ public class BubbleService extends Service {
             if (intent.hasExtra("bag")) bag = String.valueOf(intent.getStringExtra("bag"));
             if (intent.hasExtra("rest")) rest = String.valueOf(intent.getStringExtra("rest"));
             if (intent.hasExtra("total")) total = String.valueOf(intent.getStringExtra("total"));
+            if (intent.hasExtra("eta")) eta = String.valueOf(intent.getStringExtra("eta"));
             dLat = intent.getDoubleExtra("lat", Double.NaN); dLng = intent.getDoubleExtra("lng", Double.NaN);
         }
         if (bubble == null && Settings.canDrawOverlays(this)) addBubble();
@@ -90,7 +91,15 @@ public class BubbleService extends Service {
         return Math.max(0.9f, Math.min(1.35f, shortDp / 400f));
     }
 
-    android.widget.TextView tBag, tRest, tLab, tOff;
+    android.widget.TextView tBag, tRest, tLab, tOff, tEta, tEtaL;
+    String eta = "";
+    android.graphics.Typeface fBold, fMed;
+
+    void fonts() {
+        if (fBold != null) return;
+        try { fBold = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_bold.ttf"); fMed = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_medium.ttf"); }
+        catch (Exception e) { fBold = android.graphics.Typeface.DEFAULT_BOLD; fMed = android.graphics.Typeface.DEFAULT; }
+    }
     android.widget.LinearLayout box;
     double dLat = Double.NaN, dLng = Double.NaN;
     android.location.LocationManager lm;
@@ -174,6 +183,9 @@ public class BubbleService extends Service {
         tBag.setText(has ? bag : "↩");
         tRest.setText(rest.isEmpty() ? "–" : rest);
         tOff.setText("offen");
+        boolean hasEta = !eta.isEmpty();
+        tEta.setText(eta); tEta.setVisibility(hasEta ? View.VISIBLE : View.GONE);
+        tEtaL.setText("am Ziel"); tEtaL.setVisibility(hasEta ? View.VISIBLE : View.GONE);
         float f = 0f;
         try { float r = Float.parseFloat(rest), tt = Float.parseFloat(total); if (tt > 0) f = Math.max(0f, Math.min(1f, (tt - r) / tt)); } catch (Exception ignored) {}
         if (barView != null) { barView.frac = f; barView.invalidate(); }
@@ -183,7 +195,8 @@ public class BubbleService extends Service {
         android.widget.TextView v = new android.widget.TextView(this);
         v.setTextColor(color);
         v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
-        if (bold) v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        fonts();
+        v.setTypeface(bold ? fBold : fMed);
         v.setIncludeFontPadding(false);
         v.setGravity(Gravity.CENTER_HORIZONTAL);
         v.setShadowLayer(dp(3), 0, dp(1), 0xE6000000);
@@ -204,15 +217,19 @@ public class BubbleService extends Service {
         android.widget.LinearLayout col = new android.widget.LinearLayout(this);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setMinimumWidth((int) dp(46 * sc));
-        tLab = tv(11.5f * sc, 0xFFBDC1C6, false);
-        tBag = tv(29 * sc, Color.WHITE, true);
+        col.setMinimumWidth((int) dp(58 * sc));
+        tLab = tv(14 * sc, 0xFFE8EAED, false);
+        tBag = tv(38 * sc, Color.WHITE, true);
         tBag.setPadding(0, (int) dp(2), 0, 0);
-        tRest = tv(22 * sc, 0xFF81C995, true);
+        tRest = tv(30 * sc, 0xFF81C995, true);
         tRest.setPadding(0, (int) dp(10 * sc), 0, 0);
-        tOff = tv(11.5f * sc, 0xFF81C995, false);
+        tOff = tv(14 * sc, 0xFF81C995, false);
         tOff.setPadding(0, (int) dp(2), 0, 0);
-        col.addView(tLab); col.addView(tBag); col.addView(tRest); col.addView(tOff);
+        tEta = tv(20 * sc, Color.WHITE, true);
+        tEta.setPadding(0, (int) dp(9 * sc), 0, 0);
+        tEtaL = tv(12 * sc, 0xFFE8EAED, false);
+        tEtaL.setPadding(0, (int) dp(2), 0, 0);
+        col.addView(tLab); col.addView(tBag); col.addView(tRest); col.addView(tOff); col.addView(tEta); col.addView(tEtaL);
         box.addView(col);
         box.setElevation(0);
         bubble = new FrameLayout(this);
@@ -269,7 +286,17 @@ public class BubbleService extends Service {
         final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         BarView(Context c) { super(c); }
         @Override protected void onDraw(android.graphics.Canvas c) {
-            float w = getWidth(), h = getHeight(), r = w / 2f;
+            float w = getWidth(), r = w / 2f, top = dp(16), h = getHeight() - top;
+            // Zielfahne oben am Balken
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setShadowLayer(dp(2), 0, dp(1), 0xCC000000);
+            p.setColor(Color.WHITE);
+            c.drawRect(w / 2f - dp(1), dp(1), w / 2f + dp(1), top + dp(2), p);
+            android.graphics.Path fl = new android.graphics.Path();
+            fl.moveTo(w / 2f + dp(1), dp(1)); fl.lineTo(w / 2f + dp(9), dp(4.5f)); fl.lineTo(w / 2f + dp(1), dp(8)); fl.close();
+            c.drawPath(fl, p);
+            p.clearShadowLayer();
+            c.save(); c.translate(0, top);
             p.setColor(0x993C4043);
             c.drawRoundRect(0, 0, w, h, r, r, p);
             if (frac > 0) {
@@ -277,6 +304,7 @@ public class BubbleService extends Service {
                 p.setColor(0xFF34A853);
                 c.drawRoundRect(0, h - fh, w, h, r, r, p);
             }
+            c.restore();
         }
     }
 
