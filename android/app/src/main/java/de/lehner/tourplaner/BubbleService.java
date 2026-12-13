@@ -129,22 +129,21 @@ public class BubbleService extends Service {
         if (box == null || (pulse != null && pulse.isRunning())) return;
         android.animation.ObjectAnimator sx = android.animation.ObjectAnimator.ofFloat(box, "scaleX", 1f, 1.13f);
         android.animation.ObjectAnimator sy = android.animation.ObjectAnimator.ofFloat(box, "scaleY", 1f, 1.13f);
-        android.animation.ObjectAnimator tz = android.animation.ObjectAnimator.ofFloat(box, "translationZ", 0f, dp(16));
         android.animation.ObjectAnimator ty = android.animation.ObjectAnimator.ofFloat(box, "translationY", 0f, -dp(4));
-        for (android.animation.ObjectAnimator a : new android.animation.ObjectAnimator[]{sx, sy, tz, ty}) {
+        for (android.animation.ObjectAnimator a : new android.animation.ObjectAnimator[]{sx, sy, ty}) {
             a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
             a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
             a.setDuration(520);
             a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
         }
         pulse = new android.animation.AnimatorSet();
-        pulse.playTogether(sx, sy, tz, ty);
+        pulse.playTogether(sx, sy, ty);
         pulse.start();
     }
 
     void stopPulse() {
         if (pulse != null) { pulse.cancel(); pulse = null; }
-        if (box != null) box.animate().scaleX(1f).scaleY(1f).translationZ(0f).translationY(0f).setDuration(150).start();
+        if (box != null) box.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(150).start();
     }
 
     String bag = "", rest = "", total = "";
@@ -189,6 +188,7 @@ public class BubbleService extends Service {
         if (bold) v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         v.setIncludeFontPadding(false);
         v.setGravity(Gravity.CENTER_HORIZONTAL);
+        v.setShadowLayer(dp(3), 0, dp(1), 0xE6000000);
         return v;
     }
 
@@ -216,7 +216,7 @@ public class BubbleService extends Service {
         tOff.setPadding(0, (int) dp(2), 0, 0);
         col.addView(tLab); col.addView(tBag); col.addView(tRest); col.addView(tOff);
         box.addView(col);
-        box.setElevation(dp(8));
+        box.setElevation(0);
         bubble = new FrameLayout(this);
         int sp = (int) dp(10);
         bubble.setPadding((int) dp(9), (int) dp(14), (int) dp(9), (int) dp(18));
@@ -272,7 +272,7 @@ public class BubbleService extends Service {
         BarView(Context c) { super(c); }
         @Override protected void onDraw(android.graphics.Canvas c) {
             float w = getWidth(), h = getHeight(), r = w / 2f;
-            p.setColor(0xFF3C4043);
+            p.setColor(0x993C4043);
             c.drawRoundRect(0, 0, w, h, r, r, p);
             if (frac > 0) {
                 float fh = Math.max(w, h * frac);
@@ -291,8 +291,7 @@ public class BubbleService extends Service {
             android.graphics.RectF o = new android.graphics.RectF(getBounds());
             float cx = o.centerX(), cy = o.centerY();
             p.setStyle(android.graphics.Paint.Style.FILL);
-            p.setColor(0xFF2B2D31);
-            c.drawRoundRect(o, r, r, p);
+            // Hintergrund komplett durchsichtig – die Karte ist dahinter zu sehen
             android.graphics.RectF in = new android.graphics.RectF(o.left + bw / 2, o.top + bw / 2, o.right - bw / 2, o.bottom - bw / 2);
             int[] cols = {0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853};
             float[][] tri = {{o.left, o.top, o.right, o.top}, {o.right, o.top, o.right, o.bottom}, {o.right, o.bottom, o.left, o.bottom}, {o.left, o.bottom, o.left, o.top}};
@@ -304,11 +303,6 @@ public class BubbleService extends Service {
                 t.moveTo(cx, cy); t.lineTo(ex, ey); t.lineTo(fx, fy); t.close();
                 c.save(); c.clipPath(t); p.setColor(cols[k]); c.drawRoundRect(in, r - bw / 2, r - bw / 2, p); c.restore();
             }
-            // Lichtkante für den gewölbten Eindruck
-            p.setStrokeWidth(dp(1)); p.setColor(0x2EFFFFFF);
-            android.graphics.RectF hl = new android.graphics.RectF(in.left + bw, in.top + bw * 0.9f, in.right - bw, in.bottom - bw);
-            c.save(); c.clipRect(hl.left - r, hl.top - 2, hl.right + r, hl.top + r * 0.9f);
-            c.drawRoundRect(hl, r - bw, r - bw, p); c.restore();
         }
         @Override public void setAlpha(int a) {}
         @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
