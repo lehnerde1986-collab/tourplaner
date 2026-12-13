@@ -61,15 +61,20 @@ public class BubbleService extends Service {
                 .setColor(0xFF1A73E8)
                 .build();
         try {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            boolean loc = hasLoc();
+            if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE | (loc ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0));
+            else if (Build.VERSION.SDK_INT >= 29 && loc) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             else startForeground(1, n);
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         if (intent != null) {
             if (intent.hasExtra("bag")) bag = String.valueOf(intent.getStringExtra("bag"));
             if (intent.hasExtra("rest")) rest = String.valueOf(intent.getStringExtra("rest"));
             if (intent.hasExtra("total")) total = String.valueOf(intent.getStringExtra("total"));
+            dLat = intent.getDoubleExtra("lat", Double.NaN); dLng = intent.getDoubleExtra("lng", Double.NaN);
         }
         if (bubble == null && Settings.canDrawOverlays(this)) addBubble();
+        stopPulse();
+        watchLocation();
         else if (bubble != null) { setTexts(); try { place(); wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {} }
         return START_NOT_STICKY;
     }
@@ -88,6 +93,60 @@ public class BubbleService extends Service {
     }
 
     android.widget.TextView tBag, tRest, tLab, tOff;
+    android.widget.LinearLayout box;
+    double dLat = Double.NaN, dLng = Double.NaN;
+    android.location.LocationManager lm;
+    android.location.LocationListener ll;
+    android.animation.AnimatorSet pulse;
+
+    boolean hasLoc() {
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    // Standort beobachten: kurz vor dem Ziel hüpft der Knopf, damit klar ist, dass er jetzt gedrückt werden soll
+    void watchLocation() {
+        stopWatch();
+        if (Double.isNaN(dLat) || Double.isNaN(dLng) || !hasLoc()) return;
+        try {
+            lm = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+            ll = l -> {
+                float[] r = new float[1];
+                android.location.Location.distanceBetween(l.getLatitude(), l.getLongitude(), dLat, dLng, r);
+                if (r[0] <= 60) startPulse(); else if (r[0] > 90) stopPulse();
+            };
+            for (String p : new String[]{android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER})
+                if (lm.isProviderEnabled(p)) lm.requestLocationUpdates(p, 2000, 3, ll, android.os.Looper.getMainLooper());
+        } catch (Exception ignored) {}
+    }
+
+    void stopWatch() {
+        try { if (lm != null && ll != null) lm.removeUpdates(ll); } catch (Exception ignored) {}
+        ll = null;
+    }
+
+    void startPulse() {
+        if (box == null || (pulse != null && pulse.isRunning())) return;
+        android.animation.ObjectAnimator sx = android.animation.ObjectAnimator.ofFloat(box, "scaleX", 1f, 1.13f);
+        android.animation.ObjectAnimator sy = android.animation.ObjectAnimator.ofFloat(box, "scaleY", 1f, 1.13f);
+        android.animation.ObjectAnimator tz = android.animation.ObjectAnimator.ofFloat(box, "translationZ", 0f, dp(16));
+        android.animation.ObjectAnimator ty = android.animation.ObjectAnimator.ofFloat(box, "translationY", 0f, -dp(4));
+        for (android.animation.ObjectAnimator a : new android.animation.ObjectAnimator[]{sx, sy, tz, ty}) {
+            a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            a.setDuration(520);
+            a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        }
+        pulse = new android.animation.AnimatorSet();
+        pulse.playTogether(sx, sy, tz, ty);
+        pulse.start();
+    }
+
+    void stopPulse() {
+        if (pulse != null) { pulse.cancel(); pulse = null; }
+        if (box != null) box.animate().scaleX(1f).scaleY(1f).translationZ(0f).translationY(0f).setDuration(150).start();
+    }
+
     String bag = "", rest = "", total = "";
     BarView barView;
 
@@ -98,11 +157,11 @@ public class BubbleService extends Service {
         lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
         float fx = prefs.getFloat("wx", 0f), fy = prefs.getFloat("wy", -1f);
         int maxX = Math.max(0, m.widthPixels - w), maxY = Math.max(0, m.heightPixels - hh);
-        int side = (int) dp(3); // sichtbarer Rand = gleicher Abstand wie die grüne Google-Leiste (ca. 7 dp)
+        int side = 0; // sichtbarer Rand = gleicher Abstand wie die grüne Google-Leiste (ca. 7 dp)
         lp.x = fx >= 0.5f ? maxX - side : side;
         // Standard: links, unter dem grünen Abbiegebalken und dem Hinweis „Dann:“
         // Standard: direkt unter der grünen Abbiegeleiste, mit demselben Abstand wie die Leiste zur Statusleiste
-        lp.y = fy < 0 ? (int) (statusBar() + dp(141) - dp(10)) : Math.round(fy * maxY);
+        lp.y = fy < 0 ? (int) (statusBar() + dp(141) - dp(14)) : Math.round(fy * maxY);
         lp.y = Math.max(0, Math.min(maxY, lp.y));
     }
 
@@ -135,7 +194,7 @@ public class BubbleService extends Service {
 
     void addBubble() {
         float sc = scale();
-        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box = new android.widget.LinearLayout(this);
         box.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         int bw = (int) dp(3);
         box.setPadding(bw + (int) dp(6 * sc), bw + (int) dp(8 * sc), bw + (int) dp(7 * sc), bw + (int) dp(8 * sc));
@@ -160,7 +219,7 @@ public class BubbleService extends Service {
         box.setElevation(dp(8));
         bubble = new FrameLayout(this);
         int sp = (int) dp(10);
-        bubble.setPadding((int) dp(4), sp, (int) dp(4), sp + (int) dp(4));
+        bubble.setPadding((int) dp(9), (int) dp(14), (int) dp(9), (int) dp(18));
         bubble.setClipToPadding(false);
         bubble.addView(box);
         bubble.setContentDescription("Zurück zur Liefer-App");
@@ -270,6 +329,7 @@ public class BubbleService extends Service {
 
     @Override
     public void onDestroy() {
+        stopWatch(); stopPulse();
         if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
         super.onDestroy();
     }

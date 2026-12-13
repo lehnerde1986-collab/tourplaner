@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
 
     WebView web;
     static String infoBag = "", infoRest = "", infoTotal = "";
+    static double infoLat = Double.NaN, infoLng = Double.NaN;
     boolean pendingBubble = false;
     android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     ValueCallback<Uri[]> fileCb;
@@ -170,6 +171,8 @@ public class MainActivity extends Activity {
         s.putExtra("bag", infoBag);
         s.putExtra("rest", infoRest);
         s.putExtra("total", infoTotal);
+        s.putExtra("lat", infoLat);
+        s.putExtra("lng", infoLng);
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
         } catch (Exception ignored) {}
@@ -270,8 +273,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return BuildConfigVersion(); }
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
         @JavascriptInterface public void saveFile(String name, String mime, String b64, String mode) { runOnUiThread(() -> MainActivity.this.saveFile(name, mime, b64, mode)); }
-        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; }
+        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; infoLat = Double.NaN; infoLng = Double.NaN; }
         @JavascriptInterface public void setInfo3(String bag, String rest, String total) { setInfo(bag, rest); infoTotal = total == null ? "" : total; }
+        @JavascriptInterface public void setDest(double lat, double lng) { infoLat = lat; infoLng = lng; }
         @JavascriptInterface public boolean overlayOk() { return Settings.canDrawOverlays(MainActivity.this); }
         @JavascriptInterface public void askOverlay() { runOnUiThread(() -> MainActivity.this.askOverlay(true)); }
         @JavascriptInterface public void setBar(String hex, boolean dark) {
