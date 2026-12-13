@@ -191,6 +191,27 @@ public class BubbleService extends Service {
         return id > 0 ? getResources().getDimensionPixelSize(id) : (int) dp(24);
     }
 
+    android.widget.LinearLayout colRef;
+    final java.util.HashMap<android.widget.TextView, Float> baseSize = new java.util.HashMap<>();
+
+    // passt die Schrift automatisch an, damit alles sicher in den Knopf passt
+    void fitTexts() {
+        if (colRef == null) return;
+        android.widget.TextView[] all = {tLab, tBag, tRest, tOff, tEta};
+        for (android.widget.TextView v : all) { Float s = baseSize.get(v); if (s == null) { s = v.getTextSize(); baseSize.put(v, s); } v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s); }
+        int pd = Math.round(uu(3)) + Math.round(uu(6));
+        int colW = Math.round(uu(82)) - 2 * pd - Math.round(uu(9)) - Math.round(uu(6));
+        int avail = Math.round(uu(156)) - 2 * pd;
+        for (int i = 0; i < 6; i++) {
+            colRef.measure(View.MeasureSpec.makeMeasureSpec(colW, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int h = colRef.getMeasuredHeight(), w = 0;
+            for (android.widget.TextView v : all) if (v.getVisibility() == View.VISIBLE) { v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); w = Math.max(w, v.getMeasuredWidth()); }
+            float f = Math.min(1f, Math.min(avail / (float) Math.max(1, h), colW / (float) Math.max(1, w)));
+            if (f >= 0.995f) break;
+            for (android.widget.TextView v : all) v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, v.getTextSize() * f * 0.98f);
+        }
+    }
+
     void setTexts() {
         if (tBag == null) return;
         boolean has = !bag.isEmpty();
@@ -204,6 +225,7 @@ public class BubbleService extends Service {
         float f = 0f;
         try { float r = Float.parseFloat(rest), tt = Float.parseFloat(total); if (tt > 0) f = Math.max(0f, Math.min(1f, (tt - r) / tt)); } catch (Exception ignored) {}
         if (barView != null) { barView.frac = f; barView.invalidate(); }
+        fitTexts();
     }
 
     android.widget.TextView tv(float sp, int color, boolean bold) {
@@ -234,16 +256,16 @@ public class BubbleService extends Service {
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER);
         // Schrift wie Vorschlag 2: kleine Großbuchstaben mit Abstand, Zahlen schlank und groß
-        tLab = tv(11.5f, 0xFFE8EAED, false);
+        tLab = tv(11, 0xFFE8EAED, false);
         tLab.setLetterSpacing(0.12f);
-        tBag = tv(37, Color.WHITE, false); tBag.setTypeface(fReg);
+        tBag = tv(33, Color.WHITE, false); tBag.setTypeface(fReg);
         tBag.setPadding(0, Math.round(uu(1)), 0, 0);
-        tRest = tv(27, 0xFF81C995, false); tRest.setTypeface(fReg);
-        tRest.setPadding(0, Math.round(uu(4)), 0, 0);
-        tOff = tv(12.5f, 0xFF81C995, false);
-        tOff.setPadding(0, Math.round(uu(1)), 0, 0);
-        tEta = tv(17, Color.WHITE, false);
-        tEta.setPadding(0, Math.round(uu(5)), 0, 0);
+        tRest = tv(25, 0xFF81C995, false); tRest.setTypeface(fReg);
+        tRest.setPadding(0, Math.round(uu(3)), 0, 0);
+        tOff = tv(12, 0xFF81C995, false);
+        tOff.setPadding(0, 0, 0, 0);
+        tEta = tv(16.5f, Color.WHITE, false);
+        tEta.setPadding(0, Math.round(uu(3)), 0, 0);
         tEtaL = tv(12, 0xFFE8EAED, false);
         col.addView(tLab); col.addView(tBag); col.addView(tRest); col.addView(tOff); col.addView(tEta); col.addView(tEtaL);
         box.addView(col);
@@ -252,7 +274,8 @@ public class BubbleService extends Service {
         bubble.setPadding(Math.round(uu(9)), Math.round(uu(14)), Math.round(uu(9)), Math.round(uu(18)));
         bubble.setClipToPadding(false);
         // feste Größe: Breite = km/h-Anzeige, Höhe so, dass auch die Ankunftszeit sicher Platz hat
-        bubble.addView(box, new FrameLayout.LayoutParams(Math.round(uu(82)), Math.round(uu(150))));
+        bubble.addView(box, new FrameLayout.LayoutParams(Math.round(uu(82)), Math.round(uu(156))));
+        colRef = col;
         bubble.setContentDescription("Zurück zur Liefer-App");
         setTexts();
         lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
