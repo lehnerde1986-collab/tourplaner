@@ -197,6 +197,7 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .rest.run>div+div{border-left:1px solid #cfe0dd}
 .pinfo{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 4px;font-size:14px;color:var(--mute)}.pinfo b{color:var(--ink)}
 .row1{margin-top:10px}.gostart.prt{min-height:46px;font-size:16px;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+#mbar [hidden]{display:none!important}
 .pdfbar{position:fixed;left:10px;right:10px;top:auto;bottom:14px;z-index:980;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pdfbar span{flex:1 1 100%;font-size:15px}.pdfbar .btn{flex:1 1 0;justify-content:center}.pdfbar .btn[data-p=x]{flex:0 0 48px}body.running .pdfbar{background:#2b2f33;color:#e8eaed}
 @media(min-width:760px){.pdfbar{left:auto;right:12px;width:min(520px,calc(100% - 24px))}}.gostart{width:100%;justify-content:center;min-height:54px;font-size:18px}.gostart svg{width:20px;height:20px}
 body.running #set,body.running .startrow,body.running .tools label.btn,body.running #bLasso,body.running #bOpt{display:none}
@@ -414,7 +415,7 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
 <div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bPortalM" hidden>Tour aus dem Portal laden</button><button class="btn sm" id="bStats">Statistik</button><button class="btn sm pri" id="bPrint">Drucken (PDF)</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm" id="bPortalX" hidden>Portal-Verbindung trennen</button><button class="btn sm" id="bOverlay" hidden>Zurück-Knopf über Maps erlauben</button><button class="btn sm" id="bBackup">Daten sichern</button><button class="btn sm" id="bRestore">Daten übernehmen</button><input type="file" id="fRestore" accept=".json,application/json" hidden><button class="btn sm pri" id="mok">Schließen</button></div>
+   <button class="btn sm" id="bPortalM" hidden>Tour aus dem Portal laden</button><button class="btn sm" id="bStats">Statistik</button><button class="btn sm pri" id="bPrint">Drucken (PDF)</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bUnfix" hidden>Verschobenen Pin zurücksetzen</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm" id="bPortalX" hidden>Portal-Verbindung trennen</button><button class="btn sm" id="bOverlay" hidden>Zurück-Knopf über Maps erlauben</button><button class="btn sm" id="bBackup">Daten sichern</button><button class="btn sm" id="bRestore">Daten übernehmen</button><input type="file" id="fRestore" accept=".json,application/json" hidden><button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="stats" id="stats" hidden role="dialog" aria-label="Statistik"><div class="sp">
  <div class="sh"><b>Statistik</b><select id="sMonth" aria-label="Monat"></select><select id="sYear" aria-label="Jahr"></select><button class="btn sm" id="sClose">Schließen</button></div>
  <div class="stiles" id="sTiles"></div>
@@ -946,7 +947,7 @@ function renderCur(P){
   ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row">${s.lat!=null?`<a class="btn pri navb" href="${esc(navUrl(s))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>Navigieren</a>`:'<span></span>'}
   ${!running()?'<button class="btn" data-c="back">Fertig</button>':s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
-  ${running()?((undo||S.portal)?`<div class="sub">${S.portal?`<button class="btn sm" data-c="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:18px;height:18px"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${s.photo?'Foto ✓ – nochmal':'Foto der Ablage'}</button>`:''}${undo}</div>`:''):`<div class="sub"><button class="btn sm" data-c="eggs">Eier / Zeitung</button><button class="btn sm" data-c="place">Position setzen</button>${undo}</div>`}`;
+  ${running()?((undo||S.portal)?`<div class="sub">${S.portal?`<button class="btn sm" data-c="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:18px;height:18px"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${s.photo?'Foto ✓ – nochmal':'Foto der Ablage'}</button>`:''}${undo}</div>`:''):`<div class="sub"><button class="btn sm" data-c="eggs">Eier / Zeitung</button><button class="btn sm" data-c="place">Position setzen</button>${FX[akey(s.street,s.zip,s.city)]?'<button class="btn sm" data-c="unfix">Pin zurücksetzen</button>':''}${undo}</div>`}`;
 }
 let animating=false;
 const reduceMotion=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
@@ -1381,6 +1382,7 @@ function setMapShown(on){if(!on)userMoved=false;document.body.classList.toggle('
 try{if(localStorage.getItem('tourplaner.nomap')==='1')setMapShown(false)}catch(e){}
 $('#bMap').onclick=()=>setMapShown(document.body.classList.contains('nomap'));
 $('#bEggs').onclick=()=>{$('#mbar').hidden=true;$('#cur').classList.add('eggs-open');$('#side').scrollTo({top:0,behavior:'smooth'})};
+$('#bUnfix').onclick=()=>{$('#mbar').hidden=true;const i=shownIdx();if(i==null)return;const s=S.stops[i];delete FX[akey(s.street,s.zip,s.city)];saveFX();s.geo='todo';s.lat=null;s.lng=null;save();render();geocodeAll();toast('Pin zurückgesetzt – Adresse wird neu gesucht')};
 $('#bPlace').onclick=()=>{$('#mbar').hidden=true;const i=shownIdx();if(i!=null)startPlace(i)};
 $('#bMap2').onclick=()=>{setMapShown(document.body.classList.contains('nomap'));$('#mbar').hidden=true};
 /* Karte größer/kleiner ziehen */
@@ -1406,7 +1408,7 @@ function meWatch(show){if(!meOn)return;if(show)meStart(false);else if(meW!=null)
 $('#bMe').onclick=()=>{if(!M)return;if(meP&&meOn){M.pan(meP.lat,meP.lng);return}
  if(!navigator.geolocation){toast('Standort wird nicht unterstützt');return}
  meOn=true;$('#bMe').classList.add('on');meStart(true)};
-$('#bMenu').onclick=()=>{$('#bPlan').textContent=running()?'Zurück zur Planung':'Auslieferung fortsetzen';$('#bPlan').hidden=!S.stops.length||(!running()&&!S.stops.some(s=>s.done));$('#mbar').hidden=!$('#mbar').hidden};
+$('#bMenu').onclick=()=>{{const i=shownIdx(),st=i!=null&&S.stops[i];$('#bUnfix').hidden=!(st&&FX[akey(st.street,st.zip,st.city)]);if(st)$('#bUnfix').textContent=`Verschobenen Pin zurücksetzen (${st.name||st.street})`}$('#bPlan').textContent=running()?'Zurück zur Planung':'Auslieferung fortsetzen';$('#bPlan').hidden=!S.stops.length||(!running()&&!S.stops.some(s=>s.done));$('#mbar').hidden=!$('#mbar').hidden};
 $('#mok').onclick=()=>{$('#mbar').hidden=true};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -1665,7 +1667,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=61;
+const APP_V=62;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
