@@ -159,16 +159,11 @@ public class BubbleService extends Service {
     void place() {
         DisplayMetrics m = getResources().getDisplayMetrics();
         bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        int w = bubble.getMeasuredWidth(), hh = bubble.getMeasuredHeight();
+        int hh = bubble.getMeasuredHeight();
         lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-        float fx = prefs.getFloat("wx", 0f), fy = prefs.getFloat("wy", -1f);
-        int maxX = Math.max(0, m.widthPixels - w), maxY = Math.max(0, m.heightPixels - hh);
-        int side = 0; // sichtbarer Rand = gleicher Abstand wie die grüne Google-Leiste (ca. 7 dp)
-        lp.x = fx >= 0.5f ? maxX - side : side;
-        // Standard: links, unter dem grünen Abbiegebalken und dem Hinweis „Dann:“
-        // Standard: direkt unter der grünen Abbiegeleiste, mit demselben Abstand wie die Leiste zur Statusleiste
-        lp.y = fy < 0 ? (int) (statusBar() + dp(141) - dp(14)) : Math.round(fy * maxY);
-        lp.y = Math.max(0, Math.min(maxY, lp.y));
+        // fest: links mit demselben Randabstand wie die km/h-Anzeige (ca. 12 dp), senkrecht in der Mitte
+        lp.x = (int) (dp(12) - dp(9));
+        lp.y = Math.max(0, (m.heightPixels - hh) / 2);
     }
 
     int statusBar() {
@@ -235,8 +230,8 @@ public class BubbleService extends Service {
         int sp = (int) dp(10);
         bubble.setPadding((int) dp(9), (int) dp(14), (int) dp(9), (int) dp(18));
         bubble.setClipToPadding(false);
-        // feste Größe: Breite wie vorher, etwas höher für die Ankunftszeit unten
-        bubble.addView(box, new FrameLayout.LayoutParams((int) dp(82 * sc), (int) dp(146 * sc)));
+        // feste Größe: so breit wie die km/h-Anzeige von Google Maps
+        bubble.addView(box, new FrameLayout.LayoutParams((int) dp(82), (int) dp(146)));
         bubble.setContentDescription("Zurück zur Liefer-App");
         setTexts();
         lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -245,37 +240,13 @@ public class BubbleService extends Service {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         place();
-        bubble.setOnTouchListener(new View.OnTouchListener() {
-            float sx, sy; int ox, oy; boolean moved;
-            @Override public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        sx = e.getRawX(); sy = e.getRawY(); ox = lp.x; oy = lp.y; moved = false;
-                        v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).start();
-                        return true;
-                    case MotionEvent.ACTION_MOVE:
-                        float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
-                        if (!moved && Math.hypot(dx, dy) > dp(10)) moved = true;
-                        if (moved) { lp.x = (int) (ox + dx); lp.y = (int) (oy + dy); try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {} }
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                    case MotionEvent.ACTION_CANCEL:
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(80).start();
-                        if (!moved) {
-                            if (e.getActionMasked() == MotionEvent.ACTION_UP) backToApp();
-                        } else {
-                            DisplayMetrics m = getResources().getDisplayMetrics();
-                            int w = bubble.getWidth(), hh = bubble.getHeight();
-                            float fx = (lp.x + w / 2f) < m.widthPixels / 2f ? 0f : 1f; // an den Rand schnappen
-                            float fy = Math.max(0f, Math.min(1f, lp.y / (float) Math.max(1, m.heightPixels - hh)));
-                            prefs.edit().putFloat("wx", fx).putFloat("wy", fy).apply();
-                            place();
-                            try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
-                        }
-                        return true;
-                }
-                return false;
+        bubble.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).start(); return true;
+                case MotionEvent.ACTION_UP: v.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); backToApp(); return true;
+                case MotionEvent.ACTION_CANCEL: v.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); return true;
             }
+            return false;
         });
         try { wm.addView(bubble, lp); } catch (Exception e) { bubble = null; }
     }

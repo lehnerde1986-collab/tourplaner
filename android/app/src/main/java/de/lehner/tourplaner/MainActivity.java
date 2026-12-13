@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     WebView web;
     static String infoBag = "", infoRest = "", infoTotal = "", infoEta = "";
     static double infoLat = Double.NaN, infoLng = Double.NaN;
+    static boolean infoExact = false;
     boolean pendingBubble = false;
     android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     ValueCallback<Uri[]> fileCb;
@@ -148,7 +149,10 @@ public class MainActivity extends Activity {
                     Uri u = Uri.parse(url);
                     String dest = url.contains("/maps/dir/") ? u.getQueryParameter("destination") : null;
                     if (dest != null && !dest.isEmpty()) {
-                        Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(dest) + "&mode=d"));
+                        // genau gefundene Adresse: per Koordinaten navigieren – sonst macht Google aus „3/1“ eine „3-1“
+                        String q = (infoExact && !Double.isNaN(infoLat) && !Double.isNaN(infoLng))
+                                ? String.format(java.util.Locale.US, "%.6f,%.6f", infoLat, infoLng) : Uri.encode(dest);
+                        Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + q + "&mode=d"));
                         nav.setPackage("com.google.android.apps.maps");
                         nav.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         startBubble();
@@ -274,9 +278,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return BuildConfigVersion(); }
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
         @JavascriptInterface public void saveFile(String name, String mime, String b64, String mode) { runOnUiThread(() -> MainActivity.this.saveFile(name, mime, b64, mode)); }
-        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; infoLat = Double.NaN; infoLng = Double.NaN; }
+        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; infoLat = Double.NaN; infoLng = Double.NaN; infoExact = false; }
         @JavascriptInterface public void setInfo3(String bag, String rest, String total) { setInfo(bag, rest); infoTotal = total == null ? "" : total; }
         @JavascriptInterface public void setDest(double lat, double lng) { infoLat = lat; infoLng = lng; }
+        @JavascriptInterface public void setExact(boolean e) { infoExact = e; }
         @JavascriptInterface public void setEta(String e) { infoEta = e == null ? "" : e; }
         @JavascriptInterface public boolean overlayOk() { return Settings.canDrawOverlays(MainActivity.this); }
         @JavascriptInterface public void askOverlay() { runOnUiThread(() -> MainActivity.this.askOverlay(true)); }
