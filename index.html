@@ -1026,7 +1026,7 @@ function navBurst(btn){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('a.navb');if(!b)return;
- try{if(running()){S.navIdx=shownIdx();save();if(APP){const P=plan(),open=S.stops.filter(x=>!x.done).length;if(typeof APP.setInfo3==='function')APP.setInfo3(String(P.pos[S.navIdx]||''),String(open),String(S.stops.length));else if(typeof APP.setInfo==='function')APP.setInfo(String(P.pos[S.navIdx]||''),String(open));{const z=S.stops[S.navIdx];if(typeof APP.setDest==='function'&&z&&z.lat!=null)APP.setDest(+z.lat,+z.lng);if(typeof APP.setExact==='function')APP.setExact(!!(z&&z.lat!=null&&z.geo!=='approx'&&z.geo!=='fail'))}if(typeof APP.setEta==='function'){const e=P.lastEta??P.lastEnd;APP.setEta(e!=null?fmtT(e):'')}}}}catch(err){}
+ try{if(running()){S.navIdx=shownIdx();save();if(APP){const P=plan(),open=S.stops.filter(x=>!x.done).length;if(typeof APP.setInfo3==='function')APP.setInfo3(String(P.pos[S.navIdx]||''),String(open),String(S.stops.length));else if(typeof APP.setInfo==='function')APP.setInfo(String(P.pos[S.navIdx]||''),String(open));{const z=S.stops[S.navIdx];if(typeof APP.setDest==='function'&&z&&z.lat!=null)APP.setDest(+z.lat,+z.lng);if(typeof APP.setExact==='function')APP.setExact(!!(z&&z.lat!=null&&z.geo!=='approx'&&z.geo!=='fail'))}if(typeof APP.setEta==='function'){const e=P.lastEta??P.lastEnd;APP.setEta(e!=null?fmtT(e).replace(/^0(?=\d:)/,''):'')}}}}catch(err){}
  if(reduceMotion())return;
  e.preventDefault();const url=b.href;navBurst(b);
  try{navigator.vibrate&&navigator.vibrate(12)}catch(err){}

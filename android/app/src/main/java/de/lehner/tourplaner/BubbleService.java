@@ -117,14 +117,29 @@ public class BubbleService extends Service {
         if (Double.isNaN(dLat) || Double.isNaN(dLng) || !hasLoc()) return;
         try {
             lm = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
-            ll = l -> {
-                float[] r = new float[1];
-                android.location.Location.distanceBetween(l.getLatitude(), l.getLongitude(), dLat, dLng, r);
-                if (r[0] <= 60) startPulse(); else if (r[0] > 90) stopPulse();
-            };
-            for (String p : new String[]{android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER})
-                if (lm.isProviderEnabled(p)) lm.requestLocationUpdates(p, 2000, 3, ll, android.os.Looper.getMainLooper());
+            ll = this::checkArrival;
+            java.util.ArrayList<String> ps = new java.util.ArrayList<>();
+            if (Build.VERSION.SDK_INT >= 31) ps.add("fused");
+            ps.add(android.location.LocationManager.GPS_PROVIDER);
+            ps.add(android.location.LocationManager.NETWORK_PROVIDER);
+            ps.add(android.location.LocationManager.PASSIVE_PROVIDER);
+            for (String p : ps) {
+                try {
+                    if (!lm.getAllProviders().contains(p)) continue;
+                    lm.requestLocationUpdates(p, 1500, 0, ll, android.os.Looper.getMainLooper());
+                    android.location.Location last = lm.getLastKnownLocation(p);
+                    if (last != null && System.currentTimeMillis() - last.getTime() < 60000) checkArrival(last);
+                } catch (Exception ignored) {}
+            }
         } catch (Exception ignored) {}
+    }
+
+    // unter 75 m bis zum Stopp: Knopf hüpft; ab 120 m Entfernung wieder ruhig
+    void checkArrival(android.location.Location l) {
+        if (Double.isNaN(dLat) || Double.isNaN(dLng)) return;
+        float[] r = new float[1];
+        android.location.Location.distanceBetween(l.getLatitude(), l.getLongitude(), dLat, dLng, r);
+        if (r[0] <= 75) startPulse(); else if (r[0] > 120) stopPulse();
     }
 
     void stopWatch() {
@@ -136,7 +151,7 @@ public class BubbleService extends Service {
         if (box == null || (pulse != null && pulse.isRunning())) return;
         android.animation.ObjectAnimator sx = android.animation.ObjectAnimator.ofFloat(box, "scaleX", 1f, 1.13f);
         android.animation.ObjectAnimator sy = android.animation.ObjectAnimator.ofFloat(box, "scaleY", 1f, 1.13f);
-        android.animation.ObjectAnimator ty = android.animation.ObjectAnimator.ofFloat(box, "translationY", 0f, -dp(4));
+        android.animation.ObjectAnimator ty = android.animation.ObjectAnimator.ofFloat(box, "translationY", 0f, -uu(4));
         for (android.animation.ObjectAnimator a : new android.animation.ObjectAnimator[]{sx, sy, ty}) {
             a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
             a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
@@ -155,16 +170,20 @@ public class BubbleService extends Service {
 
     String bag = "", rest = "", total = "";
     BarView barView;
+    // Maßeinheit des Knopfs: so breit wie die km/h-Anzeige von Google Maps (20 % der kurzen Bildschirmseite, gemessen an Dennis' Handy)
+    float u = 1f;
+    float uu(float v) { return v * u; }
+    int shortSide() { DisplayMetrics m = getResources().getDisplayMetrics(); return Math.min(m.widthPixels, m.heightPixels); }
 
     void place() {
         DisplayMetrics m = getResources().getDisplayMetrics();
         bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int hh = bubble.getMeasuredHeight();
         lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-        // fest: links mit demselben Randabstand wie die km/h-Anzeige (ca. 12 dp);
+        // fest: links mit demselben Randabstand wie die km/h-Anzeige (3 % der kurzen Seite);
         // Oberkante des Knopfs bei knapp einem Drittel der Bildschirmhöhe (wie von Dennis markiert)
-        lp.x = (int) (dp(12) - dp(9));
-        lp.y = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.325f - dp(14))));
+        lp.x = Math.max(0, Math.round(shortSide() * 0.0305f - uu(9)));
+        lp.y = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.325f - uu(14))));
     }
 
     int statusBar() {
@@ -190,49 +209,48 @@ public class BubbleService extends Service {
     android.widget.TextView tv(float sp, int color, boolean bold) {
         android.widget.TextView v = new android.widget.TextView(this);
         v.setTextColor(color);
-        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
+        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, uu(sp)); // feste Größe, unabhängig von der Schriftgrößen-Einstellung
         fonts();
         v.setTypeface(bold ? fBold : fMed);
         v.setIncludeFontPadding(false);
         v.setGravity(Gravity.CENTER_HORIZONTAL);
-        v.setShadowLayer(dp(3), 0, dp(1), 0xE6000000);
+        v.setShadowLayer(uu(3), 0, uu(1), 0xE6000000);
         return v;
     }
 
     void addBubble() {
-        float sc = scale();
+        u = shortSide() * 0.2003f / 82f;
         box = new android.widget.LinearLayout(this);
         box.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        int bw = (int) dp(3);
-        box.setPadding(bw + (int) dp(6 * sc), bw + (int) dp(6 * sc), bw + (int) dp(6 * sc), bw + (int) dp(6 * sc));
-        box.setBackground(new KnobBg(dp(15 * sc), bw));
+        int bw = Math.round(uu(3));
+        int pd = bw + Math.round(uu(6));
+        box.setPadding(pd, pd, pd, pd);
+        box.setBackground(new KnobBg(uu(15), bw));
         barView = new BarView(this);
-        android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams((int) dp(9 * sc), android.widget.LinearLayout.LayoutParams.MATCH_PARENT);
-        blp.setMarginEnd((int) dp(7 * sc));
+        android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(Math.round(uu(9)), android.widget.LinearLayout.LayoutParams.MATCH_PARENT);
+        blp.setMarginEnd(Math.round(uu(6)));
         box.addView(barView, blp);
         android.widget.LinearLayout col = new android.widget.LinearLayout(this);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER);
-        tLab = tv(12.5f * sc, 0xFFE8EAED, false);
-        tBag = tv(29 * sc, Color.WHITE, true);
-        tBag.setPadding(0, (int) dp(1), 0, 0);
-        tRest = tv(23 * sc, 0xFF81C995, true);
-        tRest.setPadding(0, (int) dp(4 * sc), 0, 0);
-        tOff = tv(12.5f * sc, 0xFF81C995, false);
-        tOff.setPadding(0, (int) dp(1), 0, 0);
-        tEta = tv(15.5f * sc, Color.WHITE, true);
-        tEta.setPadding(0, (int) dp(4 * sc), 0, 0);
-        tEtaL = tv(12 * sc, 0xFFE8EAED, false);
-        tEtaL.setPadding(0, (int) dp(2), 0, 0);
+        tLab = tv(12.5f, 0xFFE8EAED, false);
+        tBag = tv(29, Color.WHITE, true);
+        tBag.setPadding(0, Math.round(uu(1)), 0, 0);
+        tRest = tv(23, 0xFF81C995, true);
+        tRest.setPadding(0, Math.round(uu(4)), 0, 0);
+        tOff = tv(12.5f, 0xFF81C995, false);
+        tOff.setPadding(0, Math.round(uu(1)), 0, 0);
+        tEta = tv(17, Color.WHITE, true);
+        tEta.setPadding(0, Math.round(uu(5)), 0, 0);
+        tEtaL = tv(12, 0xFFE8EAED, false);
         col.addView(tLab); col.addView(tBag); col.addView(tRest); col.addView(tOff); col.addView(tEta); col.addView(tEtaL);
         box.addView(col);
         box.setElevation(0);
         bubble = new FrameLayout(this);
-        int sp = (int) dp(10);
-        bubble.setPadding((int) dp(9), (int) dp(14), (int) dp(9), (int) dp(18));
+        bubble.setPadding(Math.round(uu(9)), Math.round(uu(14)), Math.round(uu(9)), Math.round(uu(18)));
         bubble.setClipToPadding(false);
-        // feste Größe: so breit wie die km/h-Anzeige von Google Maps
-        bubble.addView(box, new FrameLayout.LayoutParams((int) dp(82), (int) dp(146)));
+        // feste Größe: Breite = km/h-Anzeige, Höhe so, dass auch die Ankunftszeit sicher Platz hat
+        bubble.addView(box, new FrameLayout.LayoutParams(Math.round(uu(82)), Math.round(uu(150))));
         bubble.setContentDescription("Zurück zur Liefer-App");
         setTexts();
         lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -258,14 +276,14 @@ public class BubbleService extends Service {
         final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         BarView(Context c) { super(c); }
         @Override protected void onDraw(android.graphics.Canvas c) {
-            float w = getWidth(), r = w / 2f, top = dp(16), h = getHeight() - top;
+            float w = getWidth(), r = w / 2f, top = uu(16), h = getHeight() - top;
             // Zielfahne oben am Balken
             p.setStyle(android.graphics.Paint.Style.FILL);
-            p.setShadowLayer(dp(2), 0, dp(1), 0xCC000000);
+            p.setShadowLayer(uu(2), 0, uu(1), 0xCC000000);
             p.setColor(Color.WHITE);
-            c.drawRect(w / 2f - dp(1), dp(1), w / 2f + dp(1), top + dp(2), p);
+            c.drawRect(w / 2f - uu(1), uu(1), w / 2f + uu(1), top + uu(2), p);
             android.graphics.Path fl = new android.graphics.Path();
-            fl.moveTo(w / 2f + dp(1), dp(1)); fl.lineTo(w / 2f + dp(9), dp(4.5f)); fl.lineTo(w / 2f + dp(1), dp(8)); fl.close();
+            fl.moveTo(w / 2f + uu(1), uu(1)); fl.lineTo(w / 2f + uu(9), uu(4.5f)); fl.lineTo(w / 2f + uu(1), uu(8)); fl.close();
             c.drawPath(fl, p);
             p.clearShadowLayer();
             c.save(); c.translate(0, top);

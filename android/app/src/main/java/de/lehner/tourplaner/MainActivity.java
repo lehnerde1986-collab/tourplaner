@@ -109,11 +109,16 @@ public class MainActivity extends Activity {
     }
 
     void firstStartChecks() {
+        // Standort wird für das Hüpfen des Knopfs am Ziel gebraucht, Benachrichtigungen für den Weg zurück
+        java.util.ArrayList<String> need = new java.util.ArrayList<>();
+        if (!hasLoc()) { need.add(Manifest.permission.ACCESS_FINE_LOCATION); need.add(Manifest.permission.ACCESS_COARSE_LOCATION); }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 && !getPreferences(MODE_PRIVATE).getBoolean("askedNotif", false)) {
             getPreferences(MODE_PRIVATE).edit().putBoolean("askedNotif", true).apply();
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
-        } else askOverlay(false);
+            need.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_NOTIF);
+        else askOverlay(false);
     }
 
     void askOverlay(boolean force) {
