@@ -235,8 +235,8 @@ public class BubbleService extends Service {
         int sp = (int) dp(10);
         bubble.setPadding((int) dp(9), (int) dp(14), (int) dp(9), (int) dp(18));
         bubble.setClipToPadding(false);
-        // feste Größe wie vorher (ca. 82 × 127 dp), die Schrift füllt die Fläche aus
-        bubble.addView(box, new FrameLayout.LayoutParams((int) dp(82 * sc), (int) dp(127 * sc)));
+        // feste Größe: Breite wie vorher, etwas höher für die Ankunftszeit unten
+        bubble.addView(box, new FrameLayout.LayoutParams((int) dp(82 * sc), (int) dp(146 * sc)));
         bubble.setContentDescription("Zurück zur Liefer-App");
         setTexts();
         lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
