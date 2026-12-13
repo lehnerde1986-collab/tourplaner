@@ -93,12 +93,12 @@ public class BubbleService extends Service {
 
     android.widget.TextView tBag, tRest, tLab, tOff, tEta, tEtaL;
     String eta = "";
-    android.graphics.Typeface fBold, fMed;
+    android.graphics.Typeface fBold, fMed, fReg;
 
     void fonts() {
         if (fBold != null) return;
-        try { fBold = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_bold.ttf"); fMed = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_medium.ttf"); }
-        catch (Exception e) { fBold = android.graphics.Typeface.DEFAULT_BOLD; fMed = android.graphics.Typeface.DEFAULT; }
+        try { fBold = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_bold.ttf"); fMed = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_medium.ttf"); fReg = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_regular.ttf"); }
+        catch (Exception e) { fBold = android.graphics.Typeface.DEFAULT_BOLD; fMed = android.graphics.Typeface.DEFAULT; fReg = android.graphics.Typeface.DEFAULT; }
     }
     android.widget.LinearLayout box;
     double dLat = Double.NaN, dLng = Double.NaN;
@@ -194,7 +194,7 @@ public class BubbleService extends Service {
     void setTexts() {
         if (tBag == null) return;
         boolean has = !bag.isEmpty();
-        tLab.setText(has ? "Tüte" : "Tour");
+        tLab.setText(has ? "TÜTE" : "TOUR");
         tBag.setText(has ? bag : "↩");
         tRest.setText(rest.isEmpty() ? "–" : rest);
         tOff.setText("offen");
@@ -233,14 +233,16 @@ public class BubbleService extends Service {
         android.widget.LinearLayout col = new android.widget.LinearLayout(this);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER);
-        tLab = tv(12.5f, 0xFFE8EAED, false);
-        tBag = tv(29, Color.WHITE, true);
+        // Schrift wie Vorschlag 2: kleine Großbuchstaben mit Abstand, Zahlen schlank und groß
+        tLab = tv(11.5f, 0xFFE8EAED, false);
+        tLab.setLetterSpacing(0.12f);
+        tBag = tv(37, Color.WHITE, false); tBag.setTypeface(fReg);
         tBag.setPadding(0, Math.round(uu(1)), 0, 0);
-        tRest = tv(23, 0xFF81C995, true);
+        tRest = tv(27, 0xFF81C995, false); tRest.setTypeface(fReg);
         tRest.setPadding(0, Math.round(uu(4)), 0, 0);
         tOff = tv(12.5f, 0xFF81C995, false);
         tOff.setPadding(0, Math.round(uu(1)), 0, 0);
-        tEta = tv(17, Color.WHITE, true);
+        tEta = tv(17, Color.WHITE, false);
         tEta.setPadding(0, Math.round(uu(5)), 0, 0);
         tEtaL = tv(12, 0xFFE8EAED, false);
         col.addView(tLab); col.addView(tBag); col.addView(tRest); col.addView(tOff); col.addView(tEta); col.addView(tEtaL);
@@ -276,25 +278,22 @@ public class BubbleService extends Service {
         final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         BarView(Context c) { super(c); }
         @Override protected void onDraw(android.graphics.Canvas c) {
-            float w = getWidth(), r = w / 2f, top = uu(16), h = getHeight() - top;
-            // Zielfahne oben am Balken
+            // vier Abschnitte von unten: Blau, Rot, Gelb, Grün – jeder füllt sich der Reihe nach, offene Teile blass
+            int[] cols = {0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853};
+            float w = getWidth(), h = getHeight(), gap = uu(2.5f), sh = (h - 3 * gap) / 4f, r = Math.min(w / 2f, uu(4));
             p.setStyle(android.graphics.Paint.Style.FILL);
-            p.setShadowLayer(uu(2), 0, uu(1), 0xCC000000);
-            p.setColor(Color.WHITE);
-            c.drawRect(w / 2f - uu(1), uu(1), w / 2f + uu(1), top + uu(2), p);
-            android.graphics.Path fl = new android.graphics.Path();
-            fl.moveTo(w / 2f + uu(1), uu(1)); fl.lineTo(w / 2f + uu(9), uu(4.5f)); fl.lineTo(w / 2f + uu(1), uu(8)); fl.close();
-            c.drawPath(fl, p);
-            p.clearShadowLayer();
-            c.save(); c.translate(0, top);
-            p.setColor(0x993C4043);
-            c.drawRoundRect(0, 0, w, h, r, r, p);
-            if (frac > 0) {
-                float fh = Math.max(w, h * frac);
-                p.setColor(0xFF34A853);
-                c.drawRoundRect(0, h - fh, w, h, r, r, p);
+            for (int k = 0; k < 4; k++) {
+                float bot = h - k * (sh + gap), top = bot - sh;
+                p.setColor((cols[k] & 0x00FFFFFF) | 0x47000000);
+                c.drawRoundRect(0, top, w, bot, r, r, p);
+                float f = Math.max(0f, Math.min(1f, frac * 4f - k));
+                if (f > 0) {
+                    p.setColor(cols[k]);
+                    c.save(); c.clipRect(0, bot - sh * f, w, bot);
+                    c.drawRoundRect(0, top, w, bot, r, r, p);
+                    c.restore();
+                }
             }
-            c.restore();
         }
     }
 
