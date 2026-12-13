@@ -185,7 +185,7 @@ public class BubbleService extends Service {
         tOff.setText("offen");
         boolean hasEta = !eta.isEmpty();
         tEta.setText(eta); tEta.setVisibility(hasEta ? View.VISIBLE : View.GONE);
-        tEtaL.setText("am Ziel"); tEtaL.setVisibility(hasEta ? View.VISIBLE : View.GONE);
+        tEtaL.setText("am Ziel"); tEtaL.setVisibility(View.GONE); // Größe des Knopfs bleibt wie vorher – die Zielfahne am Balken zeigt, dass die Zeit das Ende ist
         float f = 0f;
         try { float r = Float.parseFloat(rest), tt = Float.parseFloat(total); if (tt > 0) f = Math.max(0f, Math.min(1f, (tt - r) / tt)); } catch (Exception ignored) {}
         if (barView != null) { barView.frac = f; barView.invalidate(); }
@@ -208,7 +208,7 @@ public class BubbleService extends Service {
         box = new android.widget.LinearLayout(this);
         box.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         int bw = (int) dp(3);
-        box.setPadding(bw + (int) dp(6 * sc), bw + (int) dp(8 * sc), bw + (int) dp(7 * sc), bw + (int) dp(8 * sc));
+        box.setPadding(bw + (int) dp(6 * sc), bw + (int) dp(6 * sc), bw + (int) dp(6 * sc), bw + (int) dp(6 * sc));
         box.setBackground(new KnobBg(dp(15 * sc), bw));
         barView = new BarView(this);
         android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams((int) dp(9 * sc), android.widget.LinearLayout.LayoutParams.MATCH_PARENT);
@@ -216,17 +216,16 @@ public class BubbleService extends Service {
         box.addView(barView, blp);
         android.widget.LinearLayout col = new android.widget.LinearLayout(this);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setMinimumWidth((int) dp(58 * sc));
-        tLab = tv(14 * sc, 0xFFE8EAED, false);
-        tBag = tv(38 * sc, Color.WHITE, true);
-        tBag.setPadding(0, (int) dp(2), 0, 0);
-        tRest = tv(30 * sc, 0xFF81C995, true);
-        tRest.setPadding(0, (int) dp(10 * sc), 0, 0);
-        tOff = tv(14 * sc, 0xFF81C995, false);
-        tOff.setPadding(0, (int) dp(2), 0, 0);
-        tEta = tv(20 * sc, Color.WHITE, true);
-        tEta.setPadding(0, (int) dp(9 * sc), 0, 0);
+        col.setGravity(Gravity.CENTER);
+        tLab = tv(12.5f * sc, 0xFFE8EAED, false);
+        tBag = tv(29 * sc, Color.WHITE, true);
+        tBag.setPadding(0, (int) dp(1), 0, 0);
+        tRest = tv(23 * sc, 0xFF81C995, true);
+        tRest.setPadding(0, (int) dp(4 * sc), 0, 0);
+        tOff = tv(12.5f * sc, 0xFF81C995, false);
+        tOff.setPadding(0, (int) dp(1), 0, 0);
+        tEta = tv(15.5f * sc, Color.WHITE, true);
+        tEta.setPadding(0, (int) dp(4 * sc), 0, 0);
         tEtaL = tv(12 * sc, 0xFFE8EAED, false);
         tEtaL.setPadding(0, (int) dp(2), 0, 0);
         col.addView(tLab); col.addView(tBag); col.addView(tRest); col.addView(tOff); col.addView(tEta); col.addView(tEtaL);
@@ -236,7 +235,8 @@ public class BubbleService extends Service {
         int sp = (int) dp(10);
         bubble.setPadding((int) dp(9), (int) dp(14), (int) dp(9), (int) dp(18));
         bubble.setClipToPadding(false);
-        bubble.addView(box);
+        // feste Größe wie vorher (ca. 82 × 127 dp), die Schrift füllt die Fläche aus
+        bubble.addView(box, new FrameLayout.LayoutParams((int) dp(82 * sc), (int) dp(127 * sc)));
         bubble.setContentDescription("Zurück zur Liefer-App");
         setTexts();
         lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
