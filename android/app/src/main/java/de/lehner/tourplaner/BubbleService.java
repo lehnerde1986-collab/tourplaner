@@ -64,7 +64,12 @@ public class BubbleService extends Service {
             if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else startForeground(1, n);
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
+        if (intent != null) {
+            if (intent.hasExtra("bag")) bag = String.valueOf(intent.getStringExtra("bag"));
+            if (intent.hasExtra("rest")) rest = String.valueOf(intent.getStringExtra("rest"));
+        }
         if (bubble == null && Settings.canDrawOverlays(this)) addBubble();
+        else if (bubble != null) { setTexts(); try { place(); wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {} }
         return START_NOT_STICKY;
     }
 
@@ -74,31 +79,50 @@ public class BubbleService extends Service {
         return i;
     }
 
-    int size() {
+    // Kästchen oben rechts: passt sich der Bildschirmgröße an
+    float scale() {
         DisplayMetrics m = getResources().getDisplayMetrics();
-        int shortSide = Math.min(m.widthPixels, m.heightPixels);
-        // passt sich der Bildschirmgröße an: ca. 15 % der kurzen Seite, zwischen 52 und 72 dp
-        return (int) Math.max(dp(52), Math.min(dp(72), shortSide * 0.15f));
+        float shortDp = Math.min(m.widthPixels, m.heightPixels) / m.density;
+        return Math.max(0.9f, Math.min(1.35f, shortDp / 400f));
     }
+
+    android.widget.TextView tBag, tRest;
+    String bag = "", rest = "";
 
     void place() {
         DisplayMetrics m = getResources().getDisplayMetrics();
-        int s = size();
-        lp.width = s; lp.height = s;
-        float fx = prefs.getFloat("fx", 0f), fy = prefs.getFloat("fy", 0.24f);
-        int maxX = Math.max(0, m.widthPixels - s), maxY = Math.max(0, m.heightPixels - s);
-        lp.x = Math.round(fx * maxX + (fx < 0.5f ? dp(10) : -dp(10)));
-        lp.y = Math.round(fy * maxY);
+        bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int w = bubble.getMeasuredWidth(), hh = bubble.getMeasuredHeight();
+        lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+        float fx = prefs.getFloat("rx", 1f), fy = prefs.getFloat("ry", -1f);
+        int maxX = Math.max(0, m.widthPixels - w), maxY = Math.max(0, m.heightPixels - hh);
+        int margin = (int) dp(2);
+        lp.x = fx >= 0.5f ? maxX - margin : margin;
+        // Standard: rechts oben auf der grünen Navigationsleiste (knapp unter der Statusleiste)
+        lp.y = fy < 0 ? (int) (statusBar() + dp(6)) : Math.round(fy * maxY);
         lp.x = Math.max(0, Math.min(maxX, lp.x));
+        lp.y = Math.max(0, Math.min(maxY, lp.y));
+    }
+
+    int statusBar() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : (int) dp(24);
+    }
+
+    void setTexts() {
+        if (tBag == null) return;
+        tBag.setText(bag.isEmpty() ? "Zur Tour" : "Tüte " + bag);
+        tRest.setText(rest.isEmpty() ? "zurück zur App" : ("noch " + rest + (rest.equals("1") ? " Tüte" : " Tüten")));
     }
 
     void addBubble() {
-        bubble = new FrameLayout(this);
-        bubble.addView(new RingView(this), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        bubble.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
-        });
-        bubble.setElevation(dp(8));
+        float sc = scale();
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        int ph = (int) dp(10 * sc), pv = (int) dp(7 * sc);
+        box.setPadding(ph, pv + (int) dp(4), ph + (int) dp(2), pv);
+        box.setBackground(new StripeBg(dp(14 * sc), dp(4)));
         ImageView img = new ImageView(this);
         img.setImageResource(R.drawable.bubble_logo);
         img.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -106,12 +130,33 @@ public class BubbleService extends Service {
             @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
         });
         img.setClipToOutline(true);
-        FrameLayout.LayoutParams il = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-        int m = (int) dp(6.5f);
-        il.setMargins(m, m, m, m);
-        bubble.addView(img, il);
+        int is = (int) dp(32 * sc);
+        android.widget.LinearLayout.LayoutParams ilp = new android.widget.LinearLayout.LayoutParams(is, is);
+        ilp.setMarginEnd((int) dp(8 * sc));
+        box.addView(img, ilp);
+        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+        tBag = new android.widget.TextView(this);
+        tBag.setTextColor(0xFF202124);
+        tBag.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18 * sc);
+        tBag.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        tBag.setIncludeFontPadding(false);
+        tRest = new android.widget.TextView(this);
+        tRest.setTextColor(0xFF5F6368);
+        tRest.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f * sc);
+        tRest.setIncludeFontPadding(false);
+        tRest.setPadding(0, (int) dp(3), 0, 0);
+        col.addView(tBag); col.addView(tRest);
+        box.addView(col);
+        bubble = new FrameLayout(this);
+        int sp = (int) dp(8);
+        bubble.setPadding(sp, sp, sp, sp);
+        bubble.setClipToPadding(false);
+        box.setElevation(dp(6));
+        bubble.addView(box);
         bubble.setContentDescription("Zurück zur Liefer-App");
-        lp = new WindowManager.LayoutParams(0, 0,
+        setTexts();
+        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
@@ -123,7 +168,7 @@ public class BubbleService extends Service {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         sx = e.getRawX(); sy = e.getRawY(); ox = lp.x; oy = lp.y; moved = false;
-                        v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80).start();
+                        v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).start();
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
@@ -137,10 +182,10 @@ public class BubbleService extends Service {
                             if (e.getActionMasked() == MotionEvent.ACTION_UP) backToApp();
                         } else {
                             DisplayMetrics m = getResources().getDisplayMetrics();
-                            int s = size();
-                            float fx = (lp.x + s / 2f) < m.widthPixels / 2f ? 0f : 1f; // an den Rand schnappen
-                            float fy = Math.max(0f, Math.min(1f, lp.y / (float) Math.max(1, m.heightPixels - s)));
-                            prefs.edit().putFloat("fx", fx).putFloat("fy", fy).apply();
+                            int w = bubble.getWidth(), hh = bubble.getHeight();
+                            float fx = (lp.x + w / 2f) < m.widthPixels / 2f ? 0f : 1f; // an den Rand schnappen
+                            float fy = Math.max(0f, Math.min(1f, lp.y / (float) Math.max(1, m.heightPixels - hh)));
+                            prefs.edit().putFloat("rx", fx).putFloat("ry", fy).apply();
                             place();
                             try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {}
                         }
@@ -152,20 +197,29 @@ public class BubbleService extends Service {
         try { wm.addView(bubble, lp); } catch (Exception e) { bubble = null; }
     }
 
-    // Ring in den vier Google-Farben
-    class RingView extends View {
+    // weißes Kästchen mit Streifen oben in den vier Google-Farben
+    class StripeBg extends android.graphics.drawable.Drawable {
         final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        final android.graphics.RectF r = new android.graphics.RectF();
+        final float r, sh;
         final int[] cols = {0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853};
-        RingView(Context c) { super(c); }
-        @Override protected void onDraw(android.graphics.Canvas c) {
-            float w = getWidth(), hh = getHeight(), sw = dp(4.5f);
-            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(Color.WHITE);
-            c.drawOval(0, 0, w, hh, p);
-            p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(sw); p.setStrokeCap(android.graphics.Paint.Cap.BUTT);
-            r.set(sw / 2, sw / 2, w - sw / 2, hh - sw / 2);
-            for (int k = 0; k < 4; k++) { p.setColor(cols[k]); c.drawArc(r, -135 + k * 90, 90.5f, false, p); }
+        StripeBg(float r, float sh) { this.r = r; this.sh = sh; }
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            android.graphics.RectF rf = new android.graphics.RectF(b);
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addRoundRect(rf, r, r, android.graphics.Path.Direction.CW);
+            c.save(); c.clipPath(clip);
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(Color.WHITE); c.drawRect(rf, p);
+            float w = rf.width() / 4f;
+            for (int k = 0; k < 4; k++) { p.setColor(cols[k]); c.drawRect(rf.left + k * w, rf.top, rf.left + (k + 1) * w + 1, rf.top + sh, p); }
+            c.restore();
+            p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(dp(1)); p.setColor(0x22000000);
+            c.drawRoundRect(new android.graphics.RectF(rf.left + dp(0.5f), rf.top + dp(0.5f), rf.right - dp(0.5f), rf.bottom - dp(0.5f)), r, r, p);
         }
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public void getOutline(android.graphics.Outline o) { o.setRoundRect(getBounds(), r); }
     }
 
     void backToApp() {

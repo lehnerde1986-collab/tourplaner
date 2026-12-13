@@ -1037,7 +1037,7 @@ function navBurst(btn){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('a.navb');if(!b)return;
- try{if(running()){S.navIdx=shownIdx();save()}}catch(err){}
+ try{if(running()){S.navIdx=shownIdx();save();if(APP&&typeof APP.setInfo==='function'){const P=plan(),open=S.stops.filter(x=>!x.done).length;APP.setInfo(String(P.pos[S.navIdx]||''),String(open))}}}catch(err){}
  if(reduceMotion())return;
  e.preventDefault();const url=b.href;navBurst(b);
  try{navigator.vibrate&&navigator.vibrate(12)}catch(err){}

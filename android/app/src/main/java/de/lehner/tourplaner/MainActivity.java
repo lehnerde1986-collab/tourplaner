@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     static final int REQ_FILE = 11, REQ_LOC = 12, REQ_NOTIF = 13;
 
     WebView web;
+    static String infoBag = "", infoRest = "";
     boolean pendingBubble = false;
     android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     ValueCallback<Uri[]> fileCb;
@@ -141,6 +142,19 @@ public class MainActivity extends Activity {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             boolean maps = isMaps(url);
             if (maps) {
+                // Route direkt als Navigation starten (ohne Zwischenschritt „Starten“ in Google Maps)
+                try {
+                    Uri u = Uri.parse(url);
+                    String dest = url.contains("/maps/dir/") ? u.getQueryParameter("destination") : null;
+                    if (dest != null && !dest.isEmpty()) {
+                        Intent nav = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(dest) + "&mode=d"));
+                        nav.setPackage("com.google.android.apps.maps");
+                        nav.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startBubble();
+                        startActivity(nav);
+                        return;
+                    }
+                } catch (Exception ignored) {}
                 startBubble();
                 try { i.setPackage("com.google.android.apps.maps"); startActivity(i); return; }
                 catch (ActivityNotFoundException e) { i.setPackage(null); }
@@ -153,6 +167,8 @@ public class MainActivity extends Activity {
 
     void startBubble() {
         Intent s = new Intent(this, BubbleService.class);
+        s.putExtra("bag", infoBag);
+        s.putExtra("rest", infoRest);
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
         } catch (Exception ignored) {}
@@ -253,6 +269,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return BuildConfigVersion(); }
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
         @JavascriptInterface public void saveFile(String name, String mime, String b64, String mode) { runOnUiThread(() -> MainActivity.this.saveFile(name, mime, b64, mode)); }
+        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; }
         @JavascriptInterface public boolean overlayOk() { return Settings.canDrawOverlays(MainActivity.this); }
         @JavascriptInterface public void askOverlay() { runOnUiThread(() -> MainActivity.this.askOverlay(true)); }
         @JavascriptInterface public void setBar(String hex, boolean dark) {
