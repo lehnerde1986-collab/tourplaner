@@ -73,9 +73,9 @@ public class BubbleService extends Service {
             dLat = intent.getDoubleExtra("lat", Double.NaN); dLng = intent.getDoubleExtra("lng", Double.NaN);
         }
         if (bubble == null && Settings.canDrawOverlays(this)) addBubble();
+        else if (bubble != null) { setTexts(); try { place(); wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {} }
         stopPulse();
         watchLocation();
-        else if (bubble != null) { setTexts(); try { place(); wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {} }
         return START_NOT_STICKY;
     }
 
