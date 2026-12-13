@@ -198,6 +198,11 @@ body.running .paper{background:#1e2a3d;border-color:#4a6fa5;color:#aecbfa}
 .pinfo{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 4px;font-size:14px;color:var(--mute)}.pinfo b{color:var(--ink)}
 .row1{margin-top:10px}.gostart.prt{min-height:46px;font-size:16px;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 #mbar [hidden]{display:none!important}
+#mbar[hidden]{display:none!important}#mbar:not([hidden]){display:block;max-height:calc(100dvh - 80px);overflow:auto}
+#mbar .mg{margin:0 0 10px}#mbar .mg small{display:block;font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--mute);margin:0 2px 6px}
+#mbar .mr{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
+#mbar .mr .btn{justify-content:center;text-align:center;white-space:normal;line-height:1.2;min-height:44px;padding:8px 10px}
+#mbar #mok{width:100%;min-height:46px;justify-content:center}
 .pdfbar{position:fixed;left:10px;right:10px;top:auto;bottom:14px;z-index:980;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pdfbar span{flex:1 1 100%;font-size:15px}.pdfbar .btn{flex:1 1 0;justify-content:center}.pdfbar .btn[data-p=x]{flex:0 0 48px}body.running .pdfbar{background:#2b2f33;color:#e8eaed}
 @media(min-width:760px){.pdfbar{left:auto;right:12px;width:min(520px,calc(100% - 24px))}}.gostart{width:100%;justify-content:center;min-height:54px;font-size:18px}.gostart svg{width:20px;height:20px}
 body.running #set,body.running .startrow,body.running .tools label.btn,body.running #bLasso,body.running #bOpt{display:none}
@@ -383,7 +388,7 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
  <div class="grip" id="grip" role="separator" aria-label="Kartengröße ändern" aria-orientation="horizontal"><i></i></div>
  <div class="tools">
   <label class="btn pri" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>Datei</label>
-  <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods,.pdf,text/csv,text/plain,text/tab-separated-values,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet" hidden>
+  <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods,.pdf,.json,application/json,text/csv,text/plain,text/tab-separated-values,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet" hidden>
   <button class="btn gy" id="bLasso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4c5 0 9 2.5 9 6s-4 6-9 6-9-2.5-9-6 4-6 9-6Z" stroke-dasharray="3 3"/><path d="M8 16c0 2 1 4 3 4"/></svg>Einkreisen</button>
   <button class="btn gr" id="bMap" aria-label="Karte ein- oder ausblenden" title="Karte ein/aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg><span id="bMapT">Karte aus</span></button>
   <button class="btn dark" id="bOpt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/></svg><span id="bOptT">Optimieren</span></button>
@@ -414,8 +419,15 @@ header h1{font-size:clamp(17px,2.4vw,24px)}
  </div>
 </div>
 <div class="prog" id="prog" hidden><div id="ptx">Suche Adressen …</div><div class="b"><i id="pbi"></i></div></div>
-<div class="bar" id="mbar" hidden><span>Tour</span>
-   <button class="btn sm" id="bPortalM" hidden>Tour aus dem Portal laden</button><button class="btn sm" id="bStats">Statistik</button><button class="btn sm pri" id="bPrint">Drucken (PDF)</button><button class="btn sm" id="bExp">Reihenfolge als CSV</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button><button class="btn sm runonly" id="bEggs">Eier / Zeitung ändern (aktueller Stopp)</button><button class="btn sm runonly" id="bPlace">Position setzen (aktueller Stopp)</button><button class="btn sm" id="bUnfix" hidden>Verschobenen Pin zurücksetzen</button><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button><button class="btn sm" id="bPortalX" hidden>Portal-Verbindung trennen</button><button class="btn sm" id="bOverlay" hidden>Zurück-Knopf über Maps erlauben</button><button class="btn sm" id="bBackup">Daten sichern</button><button class="btn sm" id="bRestore">Daten übernehmen</button><input type="file" id="fRestore" accept=".json,application/json" hidden><button class="btn sm pri" id="mok">Schließen</button></div>
+<div class="bar" id="mbar" hidden>
+  <div class="mg"><small>Aktueller Stopp</small><div class="mr"><button class="btn sm runonly" id="bEggs">Eier / Zeitung</button><button class="btn sm runonly" id="bPlace">Position setzen</button><button class="btn sm" id="bUnfix" hidden>Pin zurücksetzen</button></div></div>
+  <div class="mg"><small>Tour</small><div class="mr"><button class="btn sm" id="bOut">Liste ausgeben</button><button class="btn sm" id="bPlan">Zurück zur Planung</button><button class="btn sm" id="bRst">Tour löschen</button></div></div>
+  <div class="mg"><small>Karte</small><div class="mr"><button class="btn sm" id="bMap2">Karte ein/aus</button><button class="btn sm" id="bRegeo">Adressen neu suchen</button></div></div>
+  <div class="mg"><small>Auswertung</small><div class="mr"><button class="btn sm" id="bStats">Statistik</button><button class="btn sm" id="bBackup">Daten sichern</button></div></div>
+  <div class="mg"><small>Portal</small><div class="mr"><button class="btn sm" id="bPortalM" hidden>Tour aus dem Portal laden</button><button class="btn sm" id="bPortalX" hidden>Portal-Verbindung trennen</button></div></div>
+  <div class="mg"><small>App</small><div class="mr"><button class="btn sm" id="bOverlay" hidden>Zurück-Knopf über Maps erlauben</button></div></div>
+  <button class="btn sm" id="bPrint" hidden></button><button class="btn sm" id="bExp" hidden></button><input type="file" id="fRestore" accept=".json,application/json" hidden>
+  <button class="btn sm pri" id="mok">Schließen</button></div>
 <div class="stats" id="stats" hidden role="dialog" aria-label="Statistik"><div class="sp">
  <div class="sh"><b>Statistik</b><select id="sMonth" aria-label="Monat"></select><select id="sYear" aria-label="Jahr"></select><button class="btn sm" id="sClose">Schließen</button></div>
  <div class="stiles" id="sTiles"></div>
@@ -947,7 +959,7 @@ function renderCur(P){
   ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row">${s.lat!=null?`<a class="btn pri navb" href="${esc(navUrl(s))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>Navigieren</a>`:'<span></span>'}
   ${!running()?'<button class="btn" data-c="back">Fertig</button>':s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
-  ${running()?((undo||S.portal)?`<div class="sub">${S.portal?`<button class="btn sm" data-c="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:18px;height:18px"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${s.photo?'Foto ✓ – nochmal':'Foto der Ablage'}</button>`:''}${undo}</div>`:''):`<div class="sub"><button class="btn sm" data-c="eggs">Eier / Zeitung</button><button class="btn sm" data-c="place">Position setzen</button>${FX[akey(s.street,s.zip,s.city)]?'<button class="btn sm" data-c="unfix">Pin zurücksetzen</button>':''}${undo}</div>`}`;
+  ${running()?((undo||S.portal)?`<div class="sub">${S.portal?`<button class="btn sm" data-c="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:18px;height:18px"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${s.photo?'Foto ✓ – nochmal':'Foto der Ablage'}</button>`:''}${undo}</div>`:''):`<div class="sub"><button class="btn sm" data-c="eggs">Eier / Zeitung</button><button class="btn sm" data-c="place">Position setzen</button>${FX[akey(s.street,s.zip,s.city)]?'<button class="btn sm" data-c="unfix">Pin zurücksetzen</button>':''}${undo}</div><div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>`}`;
 }
 let animating=false;
 const reduceMotion=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
@@ -1130,7 +1142,8 @@ $('#bSet').onclick=async()=>{
  S.set.day=$('#fDay').value;S.set.satOrt=$('#fSat').value.trim();S.set.sunOrt=$('#fSun').value.trim();S.set.satStart=$('#fSatS').value.trim();S.set.sunEnd=$('#fSunE').value.trim();S.set.time=$('#fTime').value||'';const sv=parseFloat(String($('#fSvc').value).replace(',','.'));S.set.svc=isNaN(sv)?0.5:Math.max(0,sv);save();wxUpdate();
  await geocodeAll();lineSoon();toast('Einstellungen übernommen');
 };
-$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(busy){toast('Einen Moment – die aktuelle Tour wird noch berechnet');return}
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(/\.json$/i.test(f.name)||f.type==='application/json'){restoreFile(f);return}if(busy){toast('Einen Moment – die aktuelle Tour wird noch berechnet');return}
  try{const stops=rowsToStops(await readRows(f));
   if(!stops.length){toast('Keine Adressen in der Datei gefunden');return}
   S.name=f.name.replace(/\.(csv|tsv|txt|xlsx|xls|ods|pdf)$/i,'').replace(/[_-]+/g,' ');S.tourDate=detectTourDate(f.name);clearUi();S.phase='plan';S.startedAt=null;S.last=null;S.stops=stops;S.seq=stops.map((_,i)=>i);S.mat=null;selIdx=null;focusIdx=null;userMoved=false;
@@ -1363,14 +1376,14 @@ $('#bBackup').onclick=()=>{$('#mbar').hidden=true;saveNow();const d={};
  const t=new Date(),n=`Tourplaner-Daten ${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}.json`;
  deliver(new Blob([JSON.stringify({app:'tourplaner',v:1,at:t.toISOString(),data:d})],{type:'application/json'}),n,APP?'share':'save');
  toast('Datensicherung erstellt – enthält Touren, Statistik, Pins und Einstellungen')};
-$('#bRestore').onclick=()=>{$('#mbar').hidden=true;$('#fRestore').value='';$('#fRestore').click()};
-$('#fRestore').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+$('#fRestore').onchange=e=>{const f=e.target.files[0];if(f)restoreFile(f)};
+async function restoreFile(f){
  try{const j=JSON.parse(await f.text());if(!j||j.app!=='tourplaner'||!j.data)throw 0;
   if(!confirm('Daten aus der Sicherung übernehmen? Die Daten, die jetzt in dieser App sind, werden ersetzt.'))return;
   window.__noSave=true;for(const k of Object.keys(localStorage))if(k.startsWith('tourplaner.'))localStorage.removeItem(k);
   for(const[k,v]of Object.entries(j.data))if(k.startsWith('tourplaner.'))localStorage.setItem(k,v);
   toast('Daten übernommen');setTimeout(()=>location.reload(),400)}
- catch(err){toast('Das ist keine Tourplaner-Datensicherung')}};
+ catch(err){toast('Das ist keine Tourplaner-Datensicherung')}}
 if(APP){try{if(!localStorage.getItem('tourplaner.appwelcome')){localStorage.setItem('tourplaner.appwelcome','1');
  const empty=!localStorage.getItem('tourplaner.stats')&&!localStorage.getItem('tourplaner.gkey')&&!S.stops.length;
  if(empty)setTimeout(()=>{const d=document.createElement('div');d.className='kmdlg';
@@ -1408,8 +1421,13 @@ function meWatch(show){if(!meOn)return;if(show)meStart(false);else if(meW!=null)
 $('#bMe').onclick=()=>{if(!M)return;if(meP&&meOn){M.pan(meP.lat,meP.lng);return}
  if(!navigator.geolocation){toast('Standort wird nicht unterstützt');return}
  meOn=true;$('#bMe').classList.add('on');meStart(true)};
-$('#bMenu').onclick=()=>{{const i=shownIdx(),st=i!=null&&S.stops[i];$('#bUnfix').hidden=!(st&&FX[akey(st.street,st.zip,st.city)]);if(st)$('#bUnfix').textContent=`Verschobenen Pin zurücksetzen (${st.name||st.street})`}$('#bPlan').textContent=running()?'Zurück zur Planung':'Auslieferung fortsetzen';$('#bPlan').hidden=!S.stops.length||(!running()&&!S.stops.some(s=>s.done));$('#mbar').hidden=!$('#mbar').hidden};
+$('#bMenu').onclick=()=>{{const has=!!S.stops.length;$('#bOut').hidden=!has;$('#bRst').hidden=!has;$('#bRegeo').hidden=!has;}{const i=shownIdx(),st=i!=null&&S.stops[i];$('#bUnfix').hidden=!(st&&FX[akey(st.street,st.zip,st.city)]);if(st)$('#bUnfix').textContent=`Verschobenen Pin zurücksetzen (${st.name||st.street})`}$('#bPlan').textContent=running()?'Zurück zur Planung':'Auslieferung fortsetzen';$('#bPlan').hidden=!S.stops.length||(!running()&&!S.stops.some(s=>s.done));$('#mbar').hidden=!$('#mbar').hidden};
 $('#mok').onclick=()=>{$('#mbar').hidden=true};
+function mGroups(){for(const g of document.querySelectorAll('#mbar .mg')){const h=![...g.querySelectorAll('.btn')].some(b=>!b.hidden&&getComputedStyle(b).display!=='none');if(g.hidden!==h)g.hidden=h}}
+new MutationObserver(ms=>{if(!$('#mbar').hidden&&ms.some(m=>!m.target.classList.contains('mg')))mGroups()}).observe($('#mbar'),{attributes:true,subtree:true,attributeFilter:['hidden']});
+$('#bOut').onclick=()=>{$('#mbar').hidden=true;const d=document.createElement('div');d.className='kmdlg';
+ d.innerHTML=`<div class="kmbox" role="dialog" aria-modal="true"><b>Liste ausgeben</b><p>Die Stopps in der aktuellen Reihenfolge – als PDF zum Drucken oder als CSV-Tabelle.</p><div class="row"><button class="btn dark" data-k="pdf">PDF (Drucken)</button><button class="btn" data-k="csv">CSV-Tabelle</button><button class="btn" data-k="no">Abbrechen</button></div></div>`;
+ document.body.appendChild(d);d.onclick=e=>{const k=e.target.dataset.k;if(k==='pdf'){d.remove();printTour()}else if(k==='csv'){d.remove();$('#bExp').click()}else if(k==='no'||e.target===d)d.remove()}};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Zeitung;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.paper||'',s.note].map(q).join(';')})];
@@ -1667,7 +1685,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=62;
+const APP_V=63;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
