@@ -317,7 +317,9 @@ public class BubbleService extends Service {
             android.graphics.RectF o = new android.graphics.RectF(getBounds());
             float cx = o.centerX(), cy = o.centerY();
             p.setStyle(android.graphics.Paint.Style.FILL);
-            // Hintergrund komplett durchsichtig – die Karte ist dahinter zu sehen
+            // Hintergrund: Schwarz mit 20 % Deckkraft – die Karte scheint durch
+            p.setColor(0x33000000);
+            c.drawRoundRect(o, r, r, p);
             android.graphics.RectF in = new android.graphics.RectF(o.left + bw / 2, o.top + bw / 2, o.right - bw / 2, o.bottom - bw / 2);
             int[] cols = {0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853};
             float[][] tri = {{o.left, o.top, o.right, o.top}, {o.right, o.top, o.right, o.bottom}, {o.right, o.bottom, o.left, o.bottom}, {o.left, o.bottom, o.left, o.top}};
