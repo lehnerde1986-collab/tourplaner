@@ -678,7 +678,15 @@ async function geocodeAll(){
 function hav(a,b){const R=6371e3,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;
  const x=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 const est=(a,b)=>{const d=hav(a,b)*1.35;return{dist:d,dur:d/(52/3.6)}};
-const posOf=k=>k==='S'?S.set.startPos:k==='E'?(S.set.endMode==='start'?S.set.startPos:S.set.endPos):S.stops[k];
+const vPos={};
+const posOf=k=>k==='S'?S.set.startPos:k==='E'?(S.set.endMode==='start'?S.set.startPos:S.set.endPos):String(k).startsWith('V:')?vPos[k]:S.stops[k];
+/* Ort aus der Tagesregel ohne eigenen Stopp (z. B. Gönningen): Ortsmitte suchen – wird nur zum Rechnen genutzt, nie als Stopp angezeigt */
+async function ortPos(name){
+ const k='tourplaner.ort.'+name;
+ try{const c=JSON.parse(localStorage.getItem(k)||'null');if(c&&c.lat!=null)return c}catch(e){}
+ const n=S.set.startPos,d=0.6;let r=null;
+ try{r=n?await nomi({q:name,viewbox:[n.lng-d,n.lat+d,n.lng+d,n.lat-d].join(','),bounded:'1'}):null;if(!r)r=await nomi({q:name})}catch(e){}
+ if(!r)return null;const p={lat:+r.lat,lng:+r.lon};try{localStorage.setItem(k,JSON.stringify(p))}catch(e){}return p}
 function leg(a,b){
  const mt=S.mat;
  if(mt){const ia=mt.keys.indexOf(String(a)),ib=mt.keys.indexOf(String(b==='E'&&S.set.endMode==='start'?'S':b));
@@ -774,19 +782,26 @@ async function optimize(auto){
  try{
   const act=[],done=[],nop=[];
   S.seq.forEach(i=>{const s=S.stops[i];if(s.lat==null)nop.push(i);else if(s.done)done.push(i);else act.push(i)});
-  const keys=['S',...act];if(S.set.endMode==='addr')keys.push('E');
-  const mt=await matrix(keys);S.mat=mt;
-  prog(true,'Optimiere Reihenfolge …',0.7);await sleep(30);
-  const end=S.set.endMode==='last'?null:S.set.endMode==='start'?0:keys.length-1;
   const rule=dayRule(),manual=act.some(i=>S.stops[i].g);
   const oS=rule?ortList(rule.start):[],oE=rule?ortList(rule.end):[];
   const has=(s,l)=>{const c=String(s.city||'').toLowerCase();return l.some(o=>c.includes(o))};
-  const grp=k=>{const s=S.stops[act[k-1]];if(s.g)return s.g;if(!manual&&rule){if(has(s,oS))return 0.5;if(has(s,oE))return 2e9}return 1e9};
-  const sq=solve(mt.dur,act.length,grp,end);
+  // Ort der Tagesregel ohne Stopp: trotzdem so rechnen, als wäre er der erste (bzw. letzte) Halt
+  const virt=[];
+  if(!manual&&rule)for(const [l,g] of [[oS,0.1],[oE,3e9]])for(const o of l){
+   if(act.some(i=>String(S.stops[i].city||'').toLowerCase().includes(o)))continue;
+   const p=await ortPos(o);if(p){const k='V:'+o;vPos[k]=p;virt.push({k,g,o})}}
+  const keys=['S',...act,...virt.map(v=>v.k)];if(S.set.endMode==='addr')keys.push('E');
+  const mt=await matrix(keys);S.mat=mt;
+  prog(true,'Optimiere Reihenfolge …',0.7);await sleep(30);
+  const end=S.set.endMode==='last'?null:S.set.endMode==='start'?0:keys.length-1;
+  const n=act.length;
+  const grp=k=>{if(k>n)return virt[k-n-1].g;const s=S.stops[act[k-1]];if(s.g)return s.g;if(!manual&&rule){if(has(s,oS))return 0.5;if(has(s,oE))return 2e9}return 1e9};
+  const sq=solve(mt.dur,n+virt.length,grp,end).filter(k=>k<=n);
   const nS=(!manual&&rule)?act.filter(i=>has(S.stops[i],oS)).length:0,nE=(!manual&&rule)?act.filter(i=>has(S.stops[i],oE)).length:0;
   S.seq=[...done,...sq.map(k=>act[k-1]),...nop];
   await drawLine();fit(true);
-  const rn=(nS?` · ${rule.start} am Anfang`:'')+(nE?` · ${rule.end} am Ende`:'');
+  const vS=virt.filter(v=>v.g<1),vE=virt.filter(v=>v.g>1),cap=o=>o.charAt(0).toUpperCase()+o.slice(1);
+  const rn=(nS?` · ${rule.start} am Anfang`:vS.length?` · ab ${vS.map(v=>cap(v.o)).join(', ')} gerechnet`:'')+(nE?` · ${rule.end} am Ende`:vE.length?` · Richtung ${vE.map(v=>cap(v.o)).join(', ')} gerechnet`:'');
   S.optSig=optSig();save();render();
   {const b=$('#bOpt');if(b&&!reduceMotion()){b.classList.remove('justopt');void b.offsetWidth;b.classList.add('justopt');setTimeout(()=>b.classList.remove('justopt'),1300)}}
   toast(mt.src==='osrm'?(auto===true?'✓ Route automatisch optimiert':'✓ Route optimiert')+rn:`Fahrzeiten-Dienst nicht erreichbar (${routeErr||'unbekannt'}) – Reihenfolge nach Luftlinie geschätzt${rn}`);
@@ -1688,7 +1703,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=72;
+const APP_V=73;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
