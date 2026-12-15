@@ -1233,6 +1233,23 @@ async function readXls(buf){
  const wb=window.XLSX.read(new Uint8Array(buf),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
  return window.XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}).map(r=>r.map(v=>String(v??'')));
 }
+/* Ausfahrliste der Bäckerei (Pos · Kunde · Straße · Ort, darunter Artikelzeilen und „Liefernotiz:“) */
+function ausfahrliste(lines){
+ let sx=null,started=false,cur=null;const out=[['ID','Name','Straße','PLZ','Ort','Notiz']];
+ for(const l of lines){
+  const txt=l.map(c=>c.s).join(' ').trim();if(!txt)continue;
+  if(/^Pos\b/i.test(l[0].s.trim())&&/Kunde/i.test(txt)&&/Stra(ß|ss)e/i.test(txt)){const st=l.find(c=>/^Stra(ß|ss)e/i.test(c.s.trim()));if(st)sx=st.x;started=true;continue}
+  if(!started||/^(Auslieferungsliste|Tour:|Powered by)/i.test(txt))continue;
+  if(/^Liefernotiz:/i.test(txt)){if(cur)cur[5]=(cur[5]?cur[5]+' ':'')+txt.replace(/^Liefernotiz:\s*/i,'').trim();continue}
+  const oc=l.find(c=>/^\d{5}\s+\S/.test(c.s.trim()));
+  if(/^\d+$/.test(l[0].s.trim())&&oc&&l.length>=3){
+   const mid=l.slice(1).filter(c=>c!==oc),x=sx==null?240:sx;
+   const nm=mid.filter(c=>c.x<x-5).map(c=>c.s.trim()).join(' ').replace(/\s+,/g,',').replace(/\s+/g,' ').trim();
+   const st=mid.filter(c=>c.x>=x-5).map(c=>c.s.trim()).join(' ').replace(/\s+/g,' ').trim();
+   const o=oc.s.trim();cur=[l[0].s.trim(),nm,st,o.slice(0,5),o.slice(5).trim(),''];out.push(cur)}
+ }
+ return started&&out.length>1?out:null;
+}
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/';
 async function readPdf(buf){
  toast('Lese PDF …');
@@ -1248,6 +1265,7 @@ async function readPdf(buf){
    for(const i of L.it){const c=cells[cells.length-1];if(c&&i.x-(c.x2)<i.h*0.9){c.s+=(i.x-c.x2>i.h*0.15?' ':'')+i.s;c.x2=i.x+i.w}else cells.push({x:i.x,x2:i.x+i.w,s:i.s})}
    lines.push(cells)}}
  if(!lines.length)throw uerr('Im PDF ist kein Text – eingescannte Listen können nicht gelesen werden');
+ {const al=ausfahrliste(lines);if(al)return al}
  // Spalten aus den Startpositionen ableiten
  const xs=lines.flatMap(l=>l.map(c=>c.x)).sort((a,b)=>a-b),cl=[];
  for(const x of xs){const c=cl[cl.length-1];if(c&&x-c.max<=6){c.n++;c.max=x}else cl.push({min:x,max:x,n:1})}
@@ -1718,7 +1736,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=74;
+const APP_V=75;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
