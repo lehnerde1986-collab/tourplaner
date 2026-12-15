@@ -378,7 +378,7 @@ header .hs,header .hp{min-width:0}
  </div>
  <div class="grip" id="grip" role="separator" aria-label="Kartengröße ändern" aria-orientation="horizontal"><i></i></div>
  <div class="tools">
-  <label class="btn pri" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>Datei</label>
+  <label class="btn pri" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>Datei einlesen</label>
   <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods,.pdf,.json,application/json,text/csv,text/plain,text/tab-separated-values,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet" hidden>
   <button class="btn gy" id="bLasso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4c5 0 9 2.5 9 6s-4 6-9 6-9-2.5-9-6 4-6 9-6Z" stroke-dasharray="3 3"/><path d="M8 16c0 2 1 4 3 4"/></svg>Einkreisen</button>
   <button class="btn gr" id="bMap" aria-label="Karte ein- oder ausblenden" title="Karte ein/aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg><span id="bMapT">Karte aus</span></button>
@@ -857,7 +857,7 @@ function drawMarkers(P){
  if(S.set.endMode==='addr'&&S.set.endPos)L2.push({lat:S.set.endPos.lat,lng:S.set.endPos.lng,label:'Z',color:'#1f2a2a',title:'Ziel: '+S.set.end});
  S.stops.forEach((s,i)=>{if(s.lat==null)return;
   L2.push({lat:s.lat,lng:s.lng,label:P.pos[i]||'?',color:gcol(s.g),cls:[s.done?'done':'',s.geo==='approx'?'approx':'',selIdx===i?'sel':''].join(' '),
-   title:(s.name||'')+' ('+s.nr+')',z:selIdx===i?900:0,onClick:()=>select(i,true),
+   title:(s.name||''),z:selIdx===i?900:0,onClick:()=>select(i,true),
    onDrag:(a,b)=>{s.lat=a;s.lng=b;s.geo='manual';pinFix(s);save();render();lineSoon();toast('Position gemerkt – gilt ab jetzt bei jeder Tour')}})});
  const sig=JSON.stringify([M.kind,L2.map(o=>[o.lat,o.lng,o.label,o.color,o.cls,o.z,o.img||''])]);
  if(sig===mkSig)return;mkSig=sig;
@@ -889,7 +889,7 @@ function stopRow(i,P){
  const eta=P.eta[i]!=null?fmtT(P.eta[i]):s.done?'erledigt'+(s.doneAt!=null?' '+fmtT(s.doneAt):''):'';
  return `<li class="st ${s.done?'done':''} ${open?'sel':''}" data-i="${i}">
   <div class="num" style="--c:${c}">${s.lat==null?'!':esc(P.pos[i]??'')}</div>
-  <div><div class="tl"><span class="nm">${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}${paperInline(s.paper)}${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
+  <div><div class="tl"><span class="nm">${esc(s.name||s.street||'Stopp')}${eggInline(s.eggs)}${paperInline(s.paper)}${s.g?`<span class="gtag" style="--c:${c}">G${s.g}</span>`:''}</span><span class="eta">${eta}</span></div>
   ${addrNote(s)}${warn}</div></li>`;
 }
 function render(){
@@ -905,7 +905,7 @@ function render(){
   ${(()=>{const all=S.stops.flatMap(s=>s.eggs||[]);return all.length?`<div class="k"><b>🥚 ${eggTxt(all).join(' · ')}</b><small>Eier</small></div>`:''})()}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<div class="k"><b class="pk">${PAPER_SVG}${z}</b><small>Zeitung</small></div>`:''})()}
 `
   :'';
- if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>Datei laden</b>CSV, Excel (.xlsx/.xls), LibreOffice (.ods), Text oder PDF. Pro Zeile braucht es mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers(P);optUi();return}
+ if(!n){$('#cur').hidden=true;$('#list').innerHTML='<li class="empty"><b>Datei einlesen</b>Tabelle, Text oder PDF – die App erkennt das Format selbst. Pro Zeile braucht es mindestens Straße, PLZ und Ort. Der Spoke-Export funktioniert direkt.</li>';drawMarkers(P);optUi();return}
  const routed=S.seq.filter(i=>S.stops[i].lat!=null),nop=S.seq.filter(i=>S.stops[i].lat==null);
  let h=`<li class="st fix startrow"><div class="num">S</div><div><div class="tl"><span class="nm">Start${P.live?' (jetzt)':''}</span><span class="eta">${fmtT(P.start)}</span></div><div class="ad">${esc(S.set.start)}</div></div></li>`;
  const dn=routed.filter(i=>S.stops[i].done),op=routed.filter(i=>!S.stops[i].done);
@@ -952,7 +952,8 @@ function renderCur(P){
    <div class="pinfo"><span><b>${(P.km/1000).toFixed(1).replace('.',',')} km</b> Strecke</span><span><b>${fmtD(P.dur)}</b> Fahrzeit</span><span>letzter Stopp ca. <b>${fmtT(P.lastEta??P.lastEnd)}</b></span>${eggs.length?`<span>🥚 <b>${eggTxt(eggs).join(' · ')}</b></span>`:''}${(()=>{const z=S.stops.reduce((a,s)=>a+(s.paper||0),0);return z?`<span class="pk">${PAPER_SVG}<b>${z}× Zeitung</b></span>`:''})()}</div>
    <div class="ad">${dayRule()?esc(dayLabel())+' ':''}Stopps prüfen, optimieren und Tüten packen. Danach losfahren.</div>
    <div class="row1"><button class="btn dark gostart" data-c="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Tour starten</button></div>
-   <div class="row1"><button class="btn gostart prt" data-c="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/></svg>Liste drucken (PDF)</button></div>`;return}
+   <div class="row1"><button class="btn gostart prt" data-c="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/></svg>Liste drucken</button></div>
+   <div class="row1"><button class="btn gostart prt" data-c="labels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>Etiketten drucken</button></div>`;return}
  if(i==null){el.innerHTML=`<div class="lbl">${dn} von ${total} geliefert</div><div class="big">Alle Stopps erledigt!</div><div class="ad">Tour jetzt abschließen? Sie wird in der Statistik gespeichert, danach ist die App bereit für die nächste Liste.</div>
    <div class="odo"><label>km-Stand bei Abfahrt <small>(${S.portal?'Pflicht':'optional'})</small><input id="odoS" inputmode="decimal" autocomplete="off" value="${esc(S.portal&&S.portal.kmStart!=null?S.portal.kmStart:(S.odoS||''))}"${S.portal&&S.portal.kmStart!=null?' readonly':''}></label><label>km-Stand am Ende <small>(${S.portal?'Pflicht':'optional'})</small><input id="odoE" inputmode="decimal" autocomplete="off"></label></div>
    <div class="row"><button class="btn dark" data-c="finish">Ja, Tour abschließen</button><button class="btn" data-c="notyet">Noch nicht</button></div><div class="sub">${undo}</div>`;return}
@@ -962,8 +963,8 @@ function renderCur(P){
  const openN=S.stops.filter(x=>!x.done&&x.lat!=null).length;
  el.innerHTML=`${running()?`<div class="tiles"><div class="tile"><b>${openN}</b><small>${openN===1?'Stopp offen':'Stopps offen'}</small></div><div class="tile"><b>${fmtT(P.lastEta??P.lastEnd)}</b><small>am letzten Stopp</small></div><div class="tile"><b>${fmtD(P.rest)}</b><small>Restzeit</small></div><div class="tile"><b>${Math.round(P.km/1000)} km</b><small>Reststrecke</small></div></div>`:`<div class="rest"><b>Planung</b> · Tour noch nicht gestartet</div>`}
   ${foc?`<div class="fbar"><span>Ausgewählter Stopp</span><button class="btn sm" data-c="back">Zurück zum Nächsten</button></div>`:''}
-  <div class="lbl">${P.pos[i]?`Stopp ${P.pos[i]} von ${total} · `:''}Listen-Nr. ${s.nr}${eta}${s.done?' · erledigt':''}</div>
-  <div class="big">${P.pos[i]?`<span class="tuete">Tüte ${P.pos[i]}</span>`:''}${esc(s.name||s.street||'Stopp')} <span class="lnr">(${s.nr})</span>${eggInline(s.eggs)}${paperInline(s.paper)}</div>
+  <div class="lbl">${P.pos[i]?`Stopp ${P.pos[i]} von ${total}`:''}${eta}${s.done?' · erledigt':''}</div>
+  <div class="big">${P.pos[i]?`<span class="tuete">Stopp ${P.pos[i]}</span>`:''}${esc(s.name||s.street||'Stopp')}${eggInline(s.eggs)}${paperInline(s.paper)}</div>
   ${addrNote(s)}<div class="ceggs">${eggEditor(s,'data-c')}</div>${s.geo==='approx'||s.geo==='fail'?'<button class="fixb" data-c="place">Position ungenau – hier tippen, dann auf die richtige Stelle in der Karte</button>':''}
   <div class="row">${s.lat!=null?`<a class="btn pri navb" href="${esc(navUrl(s))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>Navigieren</a>`:'<span></span>'}
   ${!running()?'<button class="btn" data-c="back">Fertig</button>':s.done?'<button class="btn dark" data-c="reopen">Wieder offen</button>':'<button class="btn dark" data-c="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Geliefert</button>'}</div>
@@ -1062,7 +1063,7 @@ $('#cur').addEventListener('click',e=>{
     if(n==null)setTimeout(()=>burst(null,true,true),120)}
    if(n!=null){const ns=S.stops[n];if(M){if(userMoved)M.pan(ns.lat,ns.lng);else fit()}
     if(S.set.autoNav===true){const a=document.createElement('a');a.href=navUrl(ns);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
-    toast(`${s.name||s.street} geliefert – weiter zu Tüte ${plan().pos[n]}`)}
+    toast(`${s.name||s.street} geliefert – weiter zu Stopp ${plan().pos[n]}`)}
    else toast('Letzter Stopp geliefert – Feierabend!');
   };
   try{navigator.vibrate&&navigator.vibrate([16,50,22])}catch(e){}
@@ -1076,6 +1077,7 @@ $('#cur').addEventListener('click',e=>{
   setTimeout(()=>{$('#cur').classList.remove('out');finish()},930);
  }
  else if(c==='print'){printTour()}
+ else if(c==='labels'){labelsTour()}
  else if(c==='start'){
   if(S.portal&&S.portal.kmStart==null){askKm('Kilometerstand bei Abfahrt',null,km=>{S.portal.kmStart=km;S.odoS=kmTxt(km);save();portalSend('start',km);const b=document.querySelector('#cur [data-c="start"]');if(b)b.click()});return}
   if(!S.portal&&!kmAsked&&!String(S.odoS||'').trim()){askKm('Kilometerstand bei Abfahrt',null,km=>{if(km!=null){S.odoS=kmTxt(km);save()}kmAsked=true;const b=document.querySelector('#cur [data-c="start"]');if(b)b.click();kmAsked=false},true);return}
@@ -1290,7 +1292,7 @@ function makePdf(pages){ // pages: Array von Content-Strings
 }
 function buildTourPdf(P,meta){
  const W=595.28,H=841.89,L=34,R=W-34,TOP=H-38,BOT=46;
- const C={chk:L,tue:L+20,lst:L+60,eta:L+96,kd:L+136,ex:L+382};const kdW=C.ex-C.kd-10,exW=R-C.ex;
+ const C={chk:L,tue:L+20,eta:L+60,kd:L+100,ex:L+382};const kdW=C.ex-C.kd-10,exW=R-C.ex;
  const pages=[];let c='',y=TOP;
  const f=(fn,sz)=>`/F${fn} ${sz} Tf `;
  const text=(x,yy,t,fn,sz,col)=>{c+=`BT ${col||'0 g'} ${f(fn,sz)}${x.toFixed(2)} ${yy.toFixed(2)} Td ${pdfStr(t)} Tj ET\n`};
@@ -1299,7 +1301,7 @@ function buildTourPdf(P,meta){
    for(const l of meta.sub){text(L,y-10,fitT(l,9.5,false,R-L),1,9.5,'0.25 g');y-=13}
    y-=6}
   c+=`0.93 g ${L} ${(y-16).toFixed(2)} ${R-L} 16 re f\n`;
-  const hy=y-11.5;text(C.tue,hy,'Tüte',2,8,'0.3 g');text(C.lst,hy,'Liste',2,8,'0.3 g');text(C.eta,hy,'Ankunft',2,8,'0.3 g');text(C.kd,hy,'Kunde / Adresse',2,8,'0.3 g');text(C.ex,hy,'Eier / Zeitung',2,8,'0.3 g');
+  const hy=y-11.5;text(C.tue,hy,'Stopp',2,8,'0.3 g');text(C.eta,hy,'Ankunft',2,8,'0.3 g');text(C.kd,hy,'Kunde / Adresse',2,8,'0.3 g');text(C.ex,hy,'Eier / Zeitung',2,8,'0.3 g');
   y-=18};
  const newPage=()=>{pages.push(c);c='';y=TOP;head(false)};
  head(true);
@@ -1316,7 +1318,6 @@ function buildTourPdf(P,meta){
   const ty=y-14;
   c+=`0.35 G 0.9 w ${C.chk+1} ${(ty-1.5).toFixed(2)} 10 10 re S\n`;
   if(r.tue!=='')text(C.tue,ty-2,String(r.tue),2,15);
-  text(C.lst,ty,r.lst,1,9,'0.35 g');
   if(r.eta)text(C.eta,ty,r.eta,1,9.5);
   kl.forEach((k,j)=>text(C.kd,ty-j*lh,k.t,k.fn,k.sz,k.col));
   el.forEach((t,j)=>text(C.ex,ty-j*lh,t,2,9.5));
@@ -1327,6 +1328,20 @@ function buildTourPdf(P,meta){
  const n=pages.length;return makePdf(pages.map((pc,i)=>pc+`BT 0.45 g /F1 8 Tf ${L} 26 Td ${pdfStr(meta.foot)} Tj ET\nBT 0.45 g /F1 8 Tf ${(R-tw(`Seite ${i+1} von ${n}`,8,false)).toFixed(2)} 26 Td ${pdfStr(`Seite ${i+1} von ${n}`)} Tj ET\n`));
 }
 const WDAY=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+/* ---------- Etiketten drucken: Reihenfolge an haustürbäcker.de/drucker übergeben ---------- */
+const LABEL_URL='https://xn--haustrbcker-r8a32a.de/drucker/';
+async function labelsTour(){
+ if(!S.stops.length){toast('Erst eine Liste laden');return}
+ if(busy){toast('Einen Moment – die Tour wird noch berechnet');return}
+ if(!running()&&!isOpt()){toast('Sortiere die Stopps …');await optimize(false);if(!isOpt()){toast('Sortieren hat nicht geklappt – bitte erst optimieren');return}}
+ const P=plan({noLate:true}),m=[];
+ for(const i of S.seq){const s=S.stops[i];if(P.pos[i]==null)continue;m.push([P.pos[i],s.nr,s.name||'',s.street||'',s.zip||''])}
+ const miss=S.stops.filter((s,i)=>P.pos[i]==null).length;
+ const data={v:1,d:S.tourDate||'',n:S.stops.length,m};
+ const b64=btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ if(miss)toast(`${miss} Stopp(s) ohne Position – die bekommen auf der Etikettenseite keine Nummer`);
+ const a=document.createElement('a');a.href=LABEL_URL+'#reihenfolge='+b64;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+}
 let printing=false;
 async function printTour(){
  if(printing)return;if(!S.stops.length){toast('Erst eine Liste laden');return}
@@ -1448,7 +1463,7 @@ $('#bOut').onclick=()=>{$('#mbar').hidden=true;const d=document.createElement('d
  document.body.appendChild(d);d.onclick=e=>{const k=e.target.dataset.k;if(k==='pdf'){d.remove();printTour()}else if(k==='csv'){d.remove();$('#bExp').click()}else if(k==='no'||e.target===d)d.remove()}};
 $('#bExp').onclick=()=>{
  const P=plan(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const lines=['Tüte/Stopp;Listen-Nr.;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Zeitung;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',s.nr,P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.paper||'',s.note].map(q).join(';')})];
+ const lines=['Stopp;Ankunft;Name;Straße;PLZ;Ort;Gruppe;Eier;Zeitung;Notiz',...S.seq.map(i=>{const s=S.stops[i];return[P.pos[i]??'',P.eta[i]!=null?fmtT(P.eta[i]):'',s.name,s.street,s.zip,s.city,s.g||'',eggTxt(s.eggs).join(' + '),s.paper||'',s.note].map(q).join(';')})];
  deliver(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}),(S.name||'Tour')+' Reihenfolge.csv','save');
 };
 let rstT;$('#bRst').onclick=e=>{const b=e.target;if(b.dataset.c){S=structuredClone(DEF);S.phase='empty';save();selIdx=null;focusIdx=null;if(M)M.line(null);fillSet();render();$('#mbar').hidden=true;clearUi();homeView();toast('Tour gelöscht');delete b.dataset.c;b.textContent='Tour löschen';return}
@@ -1703,7 +1718,7 @@ function restoreUi(){
 {let st;const sd=$('#side');if(sd)sd.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(saveUi,400)},{passive:true})}
 
 /* ---------- Schnelle Updates ---------- */
-const APP_V=73;
+const APP_V=74;
 async function checkUpdate(auto){
  if(location.protocol!=='https:')return;
  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
