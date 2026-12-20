@@ -63,6 +63,12 @@ body.lassofs .mapwrap{position:fixed!important;inset:0;z-index:960;height:auto!i
 .tools{container-type:inline-size;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:7px 10px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}
 .btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;
  white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
+/* Knöpfe leicht glänzend und plastisch – fühlen sich drückbar an */
+.btn{box-shadow:inset 0 1px 0 #ffffffb3,inset 0 -2px 0 #0000000f,0 1px 0 #00000014,0 2px 5px #0000001a;transition:transform .08s,box-shadow .08s,filter .08s}
+.btn.pri,.btn.dark,.btn.gy,.btn.gr{box-shadow:inset 0 16px 14px -12px #ffffff70,inset 0 1px 0 #ffffff80,inset 0 -3px 0 #00000026,0 2px 0 #00000026,0 3px 8px #00000030;text-shadow:0 1px 1px #00000030}
+.btn.gy{text-shadow:0 1px 0 #ffffff50}
+.btn:active{transform:translateY(2px);box-shadow:inset 0 2px 4px #00000026,0 0 0 #0000!important;filter:brightness(.97)}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
 .btn.pri{background:var(--gb);border-color:var(--gb);color:#fff}
 .btn.pri:active{background:var(--gbd)}
 .btn.dark{background:var(--gg);border-color:var(--gg);color:#fff}
@@ -301,6 +307,8 @@ details.set[open] .sico{transform:rotate(180deg)}
 .stx{flex:1;min-width:0}.stx b{display:block;font-size:16px;line-height:1.2}.stx small{display:block;font-size:12.5px;color:var(--mute)}
 .spill{flex:none;padding:6px 12px;border-radius:999px;background:#1a73e8;color:#fff;font-size:13px;font-weight:700;transition:background .2s}
 details.set[open] .spill{background:#5f6368}
+.spill{box-shadow:inset 0 12px 10px -9px #ffffff70,inset 0 1px 0 #ffffff80,inset 0 -2px 0 #00000026,0 2px 0 #00000026,0 3px 7px #00000030;text-shadow:0 1px 1px #00000030}
+details.set summary:active .spill{transform:translateY(2px);box-shadow:inset 0 2px 4px #00000030}
 .stx .so,.spill .so{display:none}details.set[open] .stx .sc,details.set[open] .spill .sc{display:none}details.set[open] .stx .so,details.set[open] .spill .so{display:inline}
 details.set[open] .form{animation:sdrop .28s ease}
 @keyframes sdrop{from{opacity:0;transform:translateY(-6px)}}
