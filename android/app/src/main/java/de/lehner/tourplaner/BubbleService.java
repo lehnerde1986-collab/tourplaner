@@ -344,13 +344,34 @@ public class BubbleService extends Service {
         b.setSingleLine(true);
         b.setEllipsize(TextUtils.TruncateAt.END);
         b.setPadding(ui(4), 0, ui(4), 0);
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(uu(15));
-        if (filled) g.setColor(WHITE); else { g.setColor(0x14FFFFFF); g.setStroke(Math.max(1, ui(0.7f)), 0xCCFFFFFF); }
-        android.content.res.ColorStateList ripple = android.content.res.ColorStateList.valueOf(filled ? 0x3300594F : 0x33FFFFFF);
-        b.setBackground(new android.graphics.drawable.RippleDrawable(ripple, g, null));
+        // glänzend und plastisch: oben heller, unten dunkle Kante; beim Drücken sinkt der Knopf ein
+        android.graphics.drawable.StateListDrawable st = new android.graphics.drawable.StateListDrawable();
+        st.addState(new int[]{android.R.attr.state_pressed}, face(filled, true));
+        st.addState(new int[]{}, face(filled, false));
+        b.setBackground(st);
+        b.setPadding(ui(4), 0, ui(4), ui(1.5f));
         b.setClickable(true);
         return b;
+    }
+
+    android.graphics.drawable.Drawable face(boolean filled, boolean pressed) {
+        float r = uu(15); int edge = Math.max(2, ui(2));
+        GradientDrawable shadow = new GradientDrawable();
+        shadow.setCornerRadius(r);
+        shadow.setColor(filled ? 0xFF9FB8B3 : 0x55000000);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                filled ? (pressed ? new int[]{0xFFE4EEEC, 0xFFF4F8F7} : new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0xFFE2ECEA})
+                       : (pressed ? new int[]{0x0DFFFFFF, 0x1FFFFFFF} : new int[]{0x40FFFFFF, 0x14FFFFFF, 0x0AFFFFFF}));
+        g.setCornerRadius(r);
+        if (!filled) g.setStroke(Math.max(1, ui(0.7f)), 0xCCFFFFFF);
+        // feiner Glanzstreifen oben
+        GradientDrawable shine = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{filled ? 0x00FFFFFF : 0x30FFFFFF, 0x00FFFFFF});
+        shine.setCornerRadius(r);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
+                pressed ? new android.graphics.drawable.Drawable[]{g} : new android.graphics.drawable.Drawable[]{shadow, g, shine});
+        if (pressed) ld.setLayerInset(0, 0, edge, 0, 0);
+        else { ld.setLayerInset(0, 0, edge, 0, 0); ld.setLayerInset(1, 0, 0, 0, edge); ld.setLayerInset(2, ui(3), ui(1), ui(3), edge + ui(14)); }
+        return ld;
     }
 
     void showButtons() {
