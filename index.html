@@ -1046,7 +1046,7 @@ function navBurst(btn){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('a.navb');if(!b)return;
- try{if(running()){S.navIdx=shownIdx();save();if(APP){const P=plan(),open=S.stops.filter(x=>!x.done).length;if(typeof APP.setInfo3==='function')APP.setInfo3(String(P.pos[S.navIdx]||''),String(open),String(S.stops.length));else if(typeof APP.setInfo==='function')APP.setInfo(String(P.pos[S.navIdx]||''),String(open));{const z=S.stops[S.navIdx];if(typeof APP.setDest==='function'&&z&&z.lat!=null)APP.setDest(+z.lat,+z.lng);if(typeof APP.setExact==='function')APP.setExact(!!(z&&z.lat!=null&&z.geo!=='approx'&&z.geo!=='fail'))}if(typeof APP.setEta==='function'){const e=P.lastEta??P.lastEnd;APP.setEta(e!=null?fmtT(e).replace(/^0(?=\d:)/,''):'')}}}}catch(err){}
+ try{if(running()){S.navIdx=shownIdx();save();if(APP){const P=plan(),open=S.stops.filter(x=>!x.done).length;if(typeof APP.setInfo3==='function')APP.setInfo3(String(P.pos[S.navIdx]||''),String(open),String(S.stops.length));else if(typeof APP.setInfo==='function')APP.setInfo(String(P.pos[S.navIdx]||''),String(open));{const z=S.stops[S.navIdx];if(typeof APP.setDest==='function'&&z&&z.lat!=null)APP.setDest(+z.lat,+z.lng);if(typeof APP.setExact==='function')APP.setExact(!!(z&&z.lat!=null&&z.geo!=='approx'&&z.geo!=='fail'));if(typeof APP.setCustomer==='function'&&z)APP.setCustomer(z.name||'',z.street||'',[z.zip,z.city].filter(Boolean).join(' '),z.note||'',z.bags!=null?String(z.bags):'')}if(typeof APP.setEta==='function'){const e=P.lastEta??P.lastEnd;APP.setEta(e!=null?fmtT(e).replace(/^0(?=\d:)/,''):'')}}}}catch(err){}
  if(reduceMotion())return;
  e.preventDefault();const url=b.href;navBurst(b);
  try{navigator.vibrate&&navigator.vibrate(12)}catch(err){}
@@ -1355,11 +1355,18 @@ async function labelsTour(){
  const P=plan({noLate:true}),m=[];
  for(const i of S.seq){const s=S.stops[i];if(P.pos[i]==null)continue;m.push([P.pos[i],s.nr,s.name||'',s.street||'',s.zip||''])}
  const miss=S.stops.filter((s,i)=>P.pos[i]==null).length;
- const data={v:1,d:S.tourDate||'',n:S.stops.length,m};
+ const k=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
+ S.labelKey={k,d:S.tourDate||'',n:S.stops.length};save();
+ const data={v:1,d:S.tourDate||'',n:S.stops.length,m,k};
  const b64=btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
  if(miss)toast(`${miss} Stopp(s) ohne Position – die bekommen auf der Etikettenseite keine Nummer`);
  const a=document.createElement('a');a.href=LABEL_URL+'#reihenfolge='+b64;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
 }
+/* Tütenzahl je Stopp von der Etikettenseite holen (für das ausrollende Feld in der Android-App) */
+async function syncBags(){const L=S.labelKey;if(!L||!L.k||!S.stops.length||L.n!==S.stops.length||L.d!==(S.tourDate||''))return;
+ try{const r=await fetch(LABEL_URL+'tueten.php?k='+L.k,{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j||!j.t)return;
+  let ch=false;for(const s of S.stops){const v=j.t[s.nr];const n=v==null?null:+v;if((s.bags??null)!==n){s.bags=n;ch=true}}if(ch)save()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBags()});setTimeout(syncBags,1500);
 let printing=false;
 async function printTour(){
  if(printing)return;if(!S.stops.length){toast('Erst eine Liste laden');return}

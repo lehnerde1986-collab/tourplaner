@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     static String infoBag = "", infoRest = "", infoTotal = "", infoEta = "";
     static double infoLat = Double.NaN, infoLng = Double.NaN;
     static boolean infoExact = false;
+    static String infoName = "", infoStreet = "", infoCity = "", infoNote = "", infoBags = "";
     boolean pendingBubble = false;
     android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     ValueCallback<Uri[]> fileCb;
@@ -183,6 +184,11 @@ public class MainActivity extends Activity {
         s.putExtra("eta", infoEta);
         s.putExtra("lat", infoLat);
         s.putExtra("lng", infoLng);
+        s.putExtra("cName", infoName);
+        s.putExtra("cStreet", infoStreet);
+        s.putExtra("cCity", infoCity);
+        s.putExtra("cNote", infoNote);
+        s.putExtra("cBags", infoBags);
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
         } catch (Exception ignored) {}
@@ -283,10 +289,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return BuildConfigVersion(); }
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
         @JavascriptInterface public void saveFile(String name, String mime, String b64, String mode) { runOnUiThread(() -> MainActivity.this.saveFile(name, mime, b64, mode)); }
-        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; infoLat = Double.NaN; infoLng = Double.NaN; infoExact = false; }
+        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; infoLat = Double.NaN; infoLng = Double.NaN; infoExact = false; infoName = ""; infoStreet = ""; infoCity = ""; infoNote = ""; infoBags = ""; }
         @JavascriptInterface public void setInfo3(String bag, String rest, String total) { setInfo(bag, rest); infoTotal = total == null ? "" : total; }
         @JavascriptInterface public void setDest(double lat, double lng) { infoLat = lat; infoLng = lng; }
         @JavascriptInterface public void setExact(boolean e) { infoExact = e; }
+        @JavascriptInterface public void setCustomer(String name, String street, String city, String note, String bags) {
+            infoName = name == null ? "" : name; infoStreet = street == null ? "" : street; infoCity = city == null ? "" : city;
+            infoNote = note == null ? "" : note; infoBags = bags == null ? "" : bags;
+        }
         @JavascriptInterface public void setEta(String e) { infoEta = e == null ? "" : e; }
         @JavascriptInterface public boolean overlayOk() { return Settings.canDrawOverlays(MainActivity.this); }
         @JavascriptInterface public void askOverlay() { runOnUiThread(() -> MainActivity.this.askOverlay(true)); }

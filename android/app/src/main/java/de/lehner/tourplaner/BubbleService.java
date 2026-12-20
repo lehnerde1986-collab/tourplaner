@@ -1,5 +1,6 @@
 package de.lehner.tourplaner;
 
+import android.animation.ValueAnimator;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -7,38 +8,60 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
-import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
+/*
+ * Schwebende Anzeige über Google Maps (Entwurf „Nadel, Farbe 3“):
+ *  - mintgrüne Kartennadel mit der Tütennummer, darunter ein dunkles Schild mit „offen“ und Ankunft am Tourende
+ *  - kurz vor dem Stopp rollt rechts daneben ein grünes Feld mit den Kundendaten aus (wie auf dem Etikett, ohne Artikel)
+ *  - Antippen = zurück in die Liefer-App, Stopp wird als geliefert markiert (wie bisher)
+ */
 public class BubbleService extends Service {
     static final String CH = "tour";
+
+    // Farben
+    static final int MINT = 0xFF3FBFA8, PIN_TEXT = 0xFF08302B, PIN_LABEL = 0xB008302B;
+    static final int SHIELD = 0xFF08302B, PANEL = 0xFF00594F, WHITE = 0xFFFFFFFF;
+
     WindowManager wm;
-    FrameLayout bubble;
+    FrameLayout root;
     WindowManager.LayoutParams lp;
-    SharedPreferences prefs;
+
+    String bag = "", rest = "", total = "", eta = "";
+    String cName = "", cStreet = "", cCity = "", cNote = "", cBags = "";
+    double dLat = Double.NaN, dLng = Double.NaN;
 
     @Override public IBinder onBind(Intent i) { return null; }
-
-    float dp(float v) { return v * getResources().getDisplayMetrics().density; }
 
     @Override
     public void onCreate() {
         super.onCreate();
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-        prefs = getSharedPreferences("bubble", MODE_PRIVATE);
     }
+
+    static String ex(Intent i, String k, String old) { return i.hasExtra(k) ? String.valueOf(i.getStringExtra(k)) : old; }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -56,7 +79,7 @@ public class BubbleService extends Service {
                 .setContentText("Tippen, um zur Liefer-App zurückzukehren")
                 .setContentIntent(pi)
                 .setOngoing(true)
-                .setColor(0xFF1A73E8)
+                .setColor(0xFF00594F)
                 .build();
         try {
             boolean loc = hasLoc();
@@ -65,14 +88,13 @@ public class BubbleService extends Service {
             else startForeground(1, n);
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         if (intent != null) {
-            if (intent.hasExtra("bag")) bag = String.valueOf(intent.getStringExtra("bag"));
-            if (intent.hasExtra("rest")) rest = String.valueOf(intent.getStringExtra("rest"));
-            if (intent.hasExtra("total")) total = String.valueOf(intent.getStringExtra("total"));
-            if (intent.hasExtra("eta")) eta = String.valueOf(intent.getStringExtra("eta"));
+            bag = ex(intent, "bag", bag); rest = ex(intent, "rest", rest); total = ex(intent, "total", total); eta = ex(intent, "eta", eta);
+            cName = ex(intent, "cName", cName); cStreet = ex(intent, "cStreet", cStreet); cCity = ex(intent, "cCity", cCity);
+            cNote = ex(intent, "cNote", cNote); cBags = ex(intent, "cBags", cBags);
             dLat = intent.getDoubleExtra("lat", Double.NaN); dLng = intent.getDoubleExtra("lng", Double.NaN);
         }
-        if (bubble == null && Settings.canDrawOverlays(this)) addBubble();
-        else if (bubble != null) { setTexts(); try { place(); wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {} }
+        if (root == null && Settings.canDrawOverlays(this)) addBubble();
+        else if (root != null) { collapse(false); setTexts(); relayout(); }
         stopPulse();
         watchLocation();
         return START_NOT_STICKY;
@@ -84,34 +106,15 @@ public class BubbleService extends Service {
         return i;
     }
 
-    // Kästchen oben rechts: passt sich der Bildschirmgröße an
-    float scale() {
-        DisplayMetrics m = getResources().getDisplayMetrics();
-        float shortDp = Math.min(m.widthPixels, m.heightPixels) / m.density;
-        return Math.max(0.9f, Math.min(1.35f, shortDp / 400f));
-    }
-
-    android.widget.TextView tBag, tRest, tLab, tOff, tEta, tEtaL;
-    String eta = "";
-    android.graphics.Typeface fBold, fMed, fReg;
-
-    void fonts() {
-        if (fBold != null) return;
-        try { fBold = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_bold.ttf"); fMed = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_medium.ttf"); fReg = android.graphics.Typeface.createFromAsset(getAssets(), "dmsans_regular.ttf"); }
-        catch (Exception e) { fBold = android.graphics.Typeface.DEFAULT_BOLD; fMed = android.graphics.Typeface.DEFAULT; fReg = android.graphics.Typeface.DEFAULT; }
-    }
-    android.widget.LinearLayout box;
-    double dLat = Double.NaN, dLng = Double.NaN;
-    android.location.LocationManager lm;
-    android.location.LocationListener ll;
-    android.animation.AnimatorSet pulse;
-
     boolean hasLoc() {
         return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
-    // Standort beobachten: kurz vor dem Ziel hüpft der Knopf, damit klar ist, dass er jetzt gedrückt werden soll
+    // ---------- Standort: kurz vor dem Stopp ausrollen (oder hüpfen, wenn keine Kundendaten da sind) ----------
+    android.location.LocationManager lm;
+    android.location.LocationListener ll;
+
     void watchLocation() {
         stopWatch();
         if (Double.isNaN(dLat) || Double.isNaN(dLng) || !hasLoc()) return;
@@ -134,12 +137,15 @@ public class BubbleService extends Service {
         } catch (Exception ignored) {}
     }
 
-    // unter 75 m bis zum Stopp: Knopf hüpft; ab 120 m Entfernung wieder ruhig
+    boolean hasCustomer() { return !cName.isEmpty() || !cStreet.isEmpty(); }
+
+    // unter 75 m bis zum Stopp: Feld rollt aus (ohne Hüpfen); ab 120 m Entfernung wieder eingerollt
     void checkArrival(android.location.Location l) {
         if (Double.isNaN(dLat) || Double.isNaN(dLng)) return;
         float[] r = new float[1];
         android.location.Location.distanceBetween(l.getLatitude(), l.getLongitude(), dLat, dLng, r);
-        if (r[0] <= 75) startPulse(); else if (r[0] > 120) stopPulse();
+        if (r[0] <= 75) { if (hasCustomer()) { stopPulse(); expand(); } else startPulse(); }
+        else if (r[0] > 120) { stopPulse(); collapse(true); }
     }
 
     void stopWatch() {
@@ -147,14 +153,282 @@ public class BubbleService extends Service {
         ll = null;
     }
 
+    // ---------- Maße ----------
+    // Maßeinheit: wie bisher an der km/h-Anzeige von Google Maps ausgerichtet (20 % der kurzen Bildschirmseite = 82 Einheiten)
+    float u = 1f;
+    float uu(float v) { return v * u; }
+    int ui(float v) { return Math.round(v * u); }
+    int shortSide() { DisplayMetrics m = getResources().getDisplayMetrics(); return Math.min(m.widthPixels, m.heightPixels); }
+
+    static final float PIN_W = 72f;                    // Breite der Nadel
+    static final float PIN_H = 36f + 72f * 0.7071f;    // Kreis + Spitze
+    static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 4.8f;
+    static final float PANEL_H = 118f;
+    static final float PAD_L = 9f, PAD_T = 14f, PAD_R = 9f, PAD_B = 18f; // Platz fürs Hüpfen
+
+    Typeface fBold, fMed, fReg;
+    void fonts() {
+        if (fBold != null) return;
+        try { fBold = Typeface.createFromAsset(getAssets(), "dmsans_bold.ttf"); fMed = Typeface.createFromAsset(getAssets(), "dmsans_medium.ttf"); fReg = Typeface.createFromAsset(getAssets(), "dmsans_regular.ttf"); }
+        catch (Exception e) { fBold = Typeface.DEFAULT_BOLD; fMed = Typeface.DEFAULT; fReg = Typeface.DEFAULT; }
+    }
+
+    TextView tv(float size, int color, Typeface tf) {
+        TextView v = new TextView(this);
+        v.setTextColor(color);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, uu(size)); // feste Größe, unabhängig von der Schriftgrößen-Einstellung
+        v.setTypeface(tf);
+        v.setIncludeFontPadding(false);
+        return v;
+    }
+
+    // ---------- Aufbau ----------
+    LinearLayout knob;      // Nadel + Schild (hüpft)
+    PinView pin;
+    ShieldView shield;
+    LinearLayout panel;     // ausrollendes Feld
+    BadgeView badge;
+    TextView pName, pStreet, pCity, pNote;
+    LinearLayout pNoteBox, pRow;
+    boolean expanded = false;
+    int shift = 0;          // wie weit das Fenster beim Ausrollen nach oben rückt
+    int baseY = 0;
+
+    void addBubble() {
+        fonts();
+        u = shortSide() * 0.2003f / 82f;
+        root = new FrameLayout(this);
+        root.setPadding(ui(PAD_L), ui(PAD_T), ui(PAD_R), ui(PAD_B));
+        root.setClipToPadding(false);
+        root.setClipChildren(false);
+
+        buildPanel();
+        root.addView(panel, new FrameLayout.LayoutParams(panelWidth(), ui(PANEL_H)));
+        panel.setVisibility(View.GONE);
+
+        knob = new LinearLayout(this);
+        knob.setOrientation(LinearLayout.VERTICAL);
+        knob.setClipChildren(false);
+        knob.setElevation(uu(6)); // liegt immer über dem ausrollenden Feld
+        pin = new PinView(this);
+        pin.setLayerType(View.LAYER_TYPE_SOFTWARE, null); // für den Schatten
+        knob.addView(pin, new LinearLayout.LayoutParams(ui(PIN_W), ui(PIN_H)));
+        shield = new ShieldView(this);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ui(SHIELD_W), ui(SHIELD_H));
+        slp.topMargin = ui(SHIELD_GAP);
+        slp.leftMargin = ui((PIN_W - SHIELD_W) / 2f);
+        shield.setElevation(uu(3));
+        knob.addView(shield, slp);
+        root.addView(knob, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+
+        root.setContentDescription("Zurück zur Liefer-App – Stopp geliefert");
+        setTexts();
+        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        place();
+        root.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: knob.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).start(); return true;
+                case MotionEvent.ACTION_UP: knob.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); backToApp(); return true;
+                case MotionEvent.ACTION_CANCEL: knob.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); return true;
+            }
+            return false;
+        });
+        try { wm.addView(root, lp); } catch (Exception e) { root = null; }
+    }
+
+    void buildPanel() {
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(PANEL);
+        bg.setCornerRadius(uu(9.8f));
+        panel.setBackground(bg);
+        panel.setElevation(uu(4));
+        // links beginnt das Feld in der Mitte der Nadel – der Inhalt fängt rechts neben der Nadel an
+        panel.setPadding(ui(PIN_W / 2f + 14.4f), ui(6), ui(13), ui(6));
+
+        pRow = new LinearLayout(this);
+        pRow.setOrientation(LinearLayout.HORIZONTAL);
+        pRow.setGravity(Gravity.CENTER_VERTICAL);
+        badge = new BadgeView(this);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ui(35.4f), ui(35.4f));
+        blp.rightMargin = ui(7.9f);
+        pRow.addView(badge, blp);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        pName = tv(15.1f, WHITE, fBold);
+        pName.setMaxLines(2); pName.setEllipsize(TextUtils.TruncateAt.END);
+        pStreet = tv(12.1f, WHITE, fMed);
+        pStreet.setMaxLines(2); pStreet.setEllipsize(TextUtils.TruncateAt.END);
+        pStreet.setPadding(0, ui(2), 0, 0);
+        col.addView(pName); col.addView(pStreet);
+        pRow.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        panel.addView(pRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        pCity = tv(10.2f, 0xBFFFFFFF, fReg);
+        pCity.setMaxLines(1); pCity.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = ui(3.9f);
+        panel.addView(pCity, clp);
+
+        pNoteBox = new LinearLayout(this);
+        GradientDrawable nb = new GradientDrawable();
+        nb.setColor(0x1FFFFFFF);
+        nb.setCornerRadius(uu(4.6f));
+        pNoteBox.setBackground(nb);
+        pNoteBox.setPadding(ui(6.6f), ui(4.6f), ui(6.6f), ui(4.6f));
+        pNote = tv(9.5f, WHITE, fMed);
+        pNote.setMaxLines(3); pNote.setEllipsize(TextUtils.TruncateAt.END);
+        pNoteBox.addView(pNote);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        nlp.topMargin = ui(7.2f);
+        panel.addView(pNoteBox, nlp);
+    }
+
+    // Feld reicht von der Nadelmitte bis knapp vor die runden Knöpfe von Google Maps (rechts)
+    int panelWidth() {
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        int right = Math.round(m.widthPixels * 0.825f);
+        int left = (lp != null ? lp.x : 0) + ui(PAD_L) + ui(PIN_W / 2f);
+        int w = right - left;
+        return Math.max(ui(150), Math.min(w, ui(330)));
+    }
+
+    float frac() {
+        try { float r = Float.parseFloat(rest), t = Float.parseFloat(total); if (t > 0) return Math.max(0f, Math.min(1f, (t - r) / t)); } catch (Exception ignored) {}
+        return 0f;
+    }
+
+    final java.util.HashMap<TextView, Float> base = new java.util.HashMap<>();
+
+    void setTexts() {
+        if (pin == null) return;
+        pin.invalidate();
+        shield.invalidate();
+        pName.setText(cName.isEmpty() ? cStreet : cName);
+        pStreet.setText(cName.isEmpty() ? "" : cStreet);
+        pStreet.setVisibility(cName.isEmpty() || cStreet.isEmpty() ? View.GONE : View.VISIBLE);
+        pCity.setText(cCity);
+        pCity.setVisibility(cCity.isEmpty() ? View.GONE : View.VISIBLE);
+        pNote.setText(cNote);
+        pNoteBox.setVisibility(cNote.trim().isEmpty() ? View.GONE : View.VISIBLE);
+        boolean hasBags = !cBags.isEmpty();
+        badge.setVisibility(hasBags ? View.VISIBLE : View.GONE);
+        badge.invalidate();
+        // Ort steht bündig unter der Straße (rechts vom Tüten-Kreis)
+        pCity.setPadding(hasBags ? ui(35.4f + 7.9f) : 0, 0, 0, 0);
+        fitPanel();
+    }
+
+    // Schrift im Feld so weit verkleinern, dass alles sicher hineinpasst (nichts verschwindet hinter dem Rand)
+    void fitPanel() {
+        TextView[] all = {pName, pStreet, pCity, pNote};
+        for (TextView v : all) { Float s = base.get(v); if (s == null) { s = v.getTextSize(); base.put(v, s); } v.setTextSize(TypedValue.COMPLEX_UNIT_PX, s); }
+        int w = panelWidth(), h = ui(PANEL_H);
+        for (int i = 0; i < 8; i++) {
+            panel.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int need = panel.getMeasuredHeight();
+            boolean cut = false;
+            for (TextView v : all) if (v.getVisibility() == View.VISIBLE && v.getLayout() != null && v.getLayout().getEllipsisCount(Math.max(0, v.getLineCount() - 1)) > 0) cut = true;
+            if (need <= h && !cut) break;
+            float f = Math.min(0.94f, h / (float) Math.max(1, need));
+            for (TextView v : all) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.getTextSize() * f);
+        }
+    }
+
+    void place() {
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        // wie bisher: links mit dem Randabstand der km/h-Anzeige, Oberkante bei knapp einem Drittel der Bildschirmhöhe
+        lp.x = Math.max(0, Math.round(shortSide() * 0.0305f - uu(PAD_L)));
+        int hh = ui(PAD_T + PIN_H + SHIELD_GAP + SHIELD_H + PAD_B);
+        baseY = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.325f - uu(PAD_T))));
+        lp.y = baseY - (expanded ? shift : 0);
+    }
+
+    void relayout() {
+        if (root == null) return;
+        try {
+            FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) panel.getLayoutParams();
+            pl.width = panelWidth();
+            place();
+            wm.updateViewLayout(root, lp);
+        } catch (Exception ignored) {}
+    }
+
+    // ---------- Ausrollen / Einrollen ----------
+    ValueAnimator roll;
+
+    void expand() {
+        if (root == null || expanded || !hasCustomer()) return;
+        expanded = true;
+        int pinC = ui(PIN_W / 2f);
+        shift = Math.max(0, ui(PANEL_H) / 2 - pinC);
+        FrameLayout.LayoutParams kl = (FrameLayout.LayoutParams) knob.getLayoutParams();
+        kl.topMargin = shift;
+        FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        pl.leftMargin = pinC;
+        pl.topMargin = shift + pinC - ui(PANEL_H) / 2;
+        pl.width = panelWidth();
+        fitPanel();
+        panel.setClipBounds(new Rect(0, 0, 1, ui(PANEL_H)));
+        panel.setVisibility(View.VISIBLE);
+        relayout();
+        if (roll != null) roll.cancel();
+        roll = ValueAnimator.ofFloat(0f, 1f);
+        roll.setDuration(420);
+        roll.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+        roll.addUpdateListener(a -> {
+            float f = (float) a.getAnimatedValue();
+            int w = Math.max(1, Math.round(pl.width * f));
+            panel.setClipBounds(new Rect(0, 0, w, ui(PANEL_H)));
+        });
+        roll.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) { panel.setClipBounds(null); }
+        });
+        roll.start();
+    }
+
+    void collapse(boolean animate) {
+        if (root == null || !expanded) return;
+        expanded = false;
+        if (roll != null) roll.cancel();
+        Runnable done = () -> {
+            panel.setVisibility(View.GONE);
+            panel.setClipBounds(null);
+            ((FrameLayout.LayoutParams) knob.getLayoutParams()).topMargin = 0;
+            relayout();
+        };
+        if (!animate) { done.run(); return; }
+        int w0 = panel.getWidth();
+        roll = ValueAnimator.ofFloat(1f, 0f);
+        roll.setDuration(260);
+        roll.addUpdateListener(a -> panel.setClipBounds(new Rect(0, 0, Math.max(1, Math.round(w0 * (float) a.getAnimatedValue())), ui(PANEL_H))));
+        roll.addListener(new android.animation.AnimatorListenerAdapter() {
+            boolean cancelled = false;
+            @Override public void onAnimationCancel(android.animation.Animator a) { cancelled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator a) { if (!cancelled && !expanded) done.run(); }
+        });
+        roll.start();
+    }
+
+    // ---------- Hüpfen (nur noch, wenn keine Kundendaten da sind) ----------
+    android.animation.AnimatorSet pulse;
+
     void startPulse() {
-        if (box == null || (pulse != null && pulse.isRunning())) return;
-        android.animation.ObjectAnimator sx = android.animation.ObjectAnimator.ofFloat(box, "scaleX", 1f, 1.13f);
-        android.animation.ObjectAnimator sy = android.animation.ObjectAnimator.ofFloat(box, "scaleY", 1f, 1.13f);
-        android.animation.ObjectAnimator ty = android.animation.ObjectAnimator.ofFloat(box, "translationY", 0f, -uu(4));
+        if (knob == null || expanded || (pulse != null && pulse.isRunning())) return;
+        knob.setPivotX(uu(PIN_W) / 2f);
+        knob.setPivotY(uu(PIN_H));
+        android.animation.ObjectAnimator sx = android.animation.ObjectAnimator.ofFloat(knob, "scaleX", 1f, 1.13f);
+        android.animation.ObjectAnimator sy = android.animation.ObjectAnimator.ofFloat(knob, "scaleY", 1f, 1.13f);
+        android.animation.ObjectAnimator ty = android.animation.ObjectAnimator.ofFloat(knob, "translationY", 0f, -uu(4));
         for (android.animation.ObjectAnimator a : new android.animation.ObjectAnimator[]{sx, sy, ty}) {
-            a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-            a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            a.setRepeatCount(ValueAnimator.INFINITE);
+            a.setRepeatMode(ValueAnimator.REVERSE);
             a.setDuration(520);
             a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
         }
@@ -165,189 +439,89 @@ public class BubbleService extends Service {
 
     void stopPulse() {
         if (pulse != null) { pulse.cancel(); pulse = null; }
-        if (box != null) box.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(150).start();
+        if (knob != null) knob.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(150).start();
     }
 
-    String bag = "", rest = "", total = "";
-    BarView barView;
-    // Maßeinheit des Knopfs: so breit wie die km/h-Anzeige von Google Maps (20 % der kurzen Bildschirmseite, gemessen an Dennis' Handy)
-    float u = 1f;
-    float uu(float v) { return v * u; }
-    int shortSide() { DisplayMetrics m = getResources().getDisplayMetrics(); return Math.min(m.widthPixels, m.heightPixels); }
-
-    void place() {
-        DisplayMetrics m = getResources().getDisplayMetrics();
-        bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        int hh = bubble.getMeasuredHeight();
-        lp.width = WindowManager.LayoutParams.WRAP_CONTENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-        // fest: links mit demselben Randabstand wie die km/h-Anzeige (3 % der kurzen Seite);
-        // Oberkante des Knopfs bei knapp einem Drittel der Bildschirmhöhe (wie von Dennis markiert)
-        lp.x = Math.max(0, Math.round(shortSide() * 0.0305f - uu(9)));
-        lp.y = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.325f - uu(14))));
+    // ---------- Zeichnen ----------
+    Paint textPaint(Typeface tf, float sizeU, int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(tf); p.setTextSize(uu(sizeU)); p.setColor(color); p.setTextAlign(Paint.Align.CENTER);
+        return p;
     }
 
-    int statusBar() {
-        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
-        return id > 0 ? getResources().getDimensionPixelSize(id) : (int) dp(24);
+    // Text mittig zeichnen, bei Bedarf schmaler machen, damit er in die Breite passt
+    void drawFit(Canvas c, String s, float cx, float baseline, Paint p, float maxW) {
+        float w = p.measureText(s);
+        float old = p.getTextSize();
+        if (w > maxW && w > 0) p.setTextSize(old * maxW / w);
+        c.drawText(s, cx, baseline, p);
+        p.setTextSize(old);
     }
 
-    android.widget.LinearLayout colRef;
-    final java.util.HashMap<android.widget.TextView, Float> baseSize = new java.util.HashMap<>();
-
-    // passt die Schrift automatisch an, damit alles sicher in den Knopf passt
-    void fitTexts() {
-        if (colRef == null) return;
-        android.widget.TextView[] all = {tLab, tBag, tRest, tOff, tEta};
-        for (android.widget.TextView v : all) { Float s = baseSize.get(v); if (s == null) { s = v.getTextSize(); baseSize.put(v, s); } v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s); }
-        int pd = Math.round(uu(3)) + Math.round(uu(6));
-        int colW = Math.round(uu(82)) - 2 * pd - Math.round(uu(9)) - Math.round(uu(6));
-        int avail = Math.round(uu(156)) - 2 * pd;
-        for (int i = 0; i < 6; i++) {
-            colRef.measure(View.MeasureSpec.makeMeasureSpec(colW, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            int h = colRef.getMeasuredHeight(), w = 0;
-            for (android.widget.TextView v : all) if (v.getVisibility() == View.VISIBLE) { v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); w = Math.max(w, v.getMeasuredWidth()); }
-            float f = Math.min(1f, Math.min(avail / (float) Math.max(1, h), colW / (float) Math.max(1, w)));
-            if (f >= 0.995f) break;
-            for (android.widget.TextView v : all) v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, v.getTextSize() * f * 0.98f);
+    // mintgrüne Kartennadel mit der Tütennummer
+    class PinView extends View {
+        final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        PinView(Context c) { super(c); }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), r = w / 2f - uu(1.5f), cx = w / 2f, cy = w / 2f;
+            float tip = cy + r * 1.4142f;
+            Path p = new Path();
+            RectF o = new RectF(cx - r, cy - r, cx + r, cy + r);
+            p.arcTo(o, 135, 270, true);
+            p.lineTo(cx, Math.min(tip, getHeight() - uu(1)));
+            p.close();
+            fill.setColor(MINT);
+            fill.setShadowLayer(uu(3), 0, uu(1.5f), 0x66000000);
+            c.drawPath(p, fill);
+            boolean has = !bag.isEmpty();
+            Paint lab = textPaint(fBold, 5.9f, PIN_LABEL);
+            lab.setLetterSpacing(0.2f);
+            Paint num = textPaint(fBold, 29.5f, PIN_TEXT);
+            num.setLetterSpacing(-0.02f);
+            c.drawText(has ? "TÜTE" : "TOUR", cx, cy - uu(9), lab);
+            drawFit(c, has ? bag : "↩", cx, cy + uu(15), num, r * 1.6f);
         }
     }
 
-    void setTexts() {
-        if (tBag == null) return;
-        boolean has = !bag.isEmpty();
-        tLab.setText(has ? "TÜTE" : "TOUR");
-        tBag.setText(has ? bag : "↩");
-        tRest.setText(rest.isEmpty() ? "–" : rest);
-        tOff.setText("offen");
-        boolean hasEta = !eta.isEmpty();
-        tEta.setText(eta); tEta.setVisibility(hasEta ? View.VISIBLE : View.GONE);
-        tEtaL.setText("am Ziel"); tEtaL.setVisibility(View.GONE); // Größe des Knopfs bleibt wie vorher – die Zielfahne am Balken zeigt, dass die Zeit das Ende ist
-        float f = 0f;
-        try { float r = Float.parseFloat(rest), tt = Float.parseFloat(total); if (tt > 0) f = Math.max(0f, Math.min(1f, (tt - r) / tt)); } catch (Exception ignored) {}
-        if (barView != null) { barView.frac = f; barView.invalidate(); }
-        fitTexts();
-    }
-
-    android.widget.TextView tv(float sp, int color, boolean bold) {
-        android.widget.TextView v = new android.widget.TextView(this);
-        v.setTextColor(color);
-        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, uu(sp)); // feste Größe, unabhängig von der Schriftgrößen-Einstellung
-        fonts();
-        v.setTypeface(bold ? fBold : fMed);
-        v.setIncludeFontPadding(false);
-        v.setGravity(Gravity.CENTER_HORIZONTAL);
-        v.setShadowLayer(uu(3), 0, uu(1), 0xE6000000);
-        return v;
-    }
-
-    void addBubble() {
-        u = shortSide() * 0.2003f / 82f;
-        box = new android.widget.LinearLayout(this);
-        box.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        int bw = Math.round(uu(3));
-        int pd = bw + Math.round(uu(6));
-        box.setPadding(pd, pd, pd, pd);
-        box.setBackground(new KnobBg(uu(15), bw));
-        barView = new BarView(this);
-        android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(Math.round(uu(9)), android.widget.LinearLayout.LayoutParams.MATCH_PARENT);
-        blp.setMarginEnd(Math.round(uu(6)));
-        box.addView(barView, blp);
-        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-        col.setOrientation(android.widget.LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
-        // Schrift wie Vorschlag 2: kleine Großbuchstaben mit Abstand, Zahlen schlank und groß
-        tLab = tv(11, 0xFFE8EAED, false);
-        tLab.setLetterSpacing(0.12f);
-        tBag = tv(33, Color.WHITE, false); tBag.setTypeface(fReg);
-        tBag.setPadding(0, Math.round(uu(1)), 0, 0);
-        tRest = tv(25, 0xFF81C995, false); tRest.setTypeface(fReg);
-        tRest.setPadding(0, Math.round(uu(3)), 0, 0);
-        tOff = tv(12, 0xFF81C995, false);
-        tOff.setPadding(0, 0, 0, 0);
-        tEta = tv(16.5f, Color.WHITE, false);
-        tEta.setPadding(0, Math.round(uu(3)), 0, 0);
-        tEtaL = tv(12, 0xFFE8EAED, false);
-        col.addView(tLab); col.addView(tBag); col.addView(tRest); col.addView(tOff); col.addView(tEta); col.addView(tEtaL);
-        box.addView(col);
-        box.setElevation(0);
-        bubble = new FrameLayout(this);
-        bubble.setPadding(Math.round(uu(9)), Math.round(uu(14)), Math.round(uu(9)), Math.round(uu(18)));
-        bubble.setClipToPadding(false);
-        // feste Größe: Breite = km/h-Anzeige, Höhe so, dass auch die Ankunftszeit sicher Platz hat
-        bubble.addView(box, new FrameLayout.LayoutParams(Math.round(uu(82)), Math.round(uu(156))));
-        colRef = col;
-        bubble.setContentDescription("Zurück zur Liefer-App");
-        setTexts();
-        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.START;
-        place();
-        bubble.setOnTouchListener((v, e) -> {
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).start(); return true;
-                case MotionEvent.ACTION_UP: v.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); backToApp(); return true;
-                case MotionEvent.ACTION_CANCEL: v.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); return true;
-            }
-            return false;
-        });
-        try { wm.addView(bubble, lp); } catch (Exception e) { bubble = null; }
-    }
-
-    // Fortschrittsbalken: füllt sich grün von unten
-    class BarView extends View {
-        float frac = 0f;
-        final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        BarView(Context c) { super(c); }
-        @Override protected void onDraw(android.graphics.Canvas c) {
-            // vier Abschnitte von unten: Blau, Rot, Gelb, Grün – jeder füllt sich der Reihe nach, offene Teile blass
-            int[] cols = {0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853};
-            float w = getWidth(), h = getHeight(), gap = uu(2.5f), sh = (h - 3 * gap) / 4f, r = Math.min(w / 2f, uu(4));
-            p.setStyle(android.graphics.Paint.Style.FILL);
-            for (int k = 0; k < 4; k++) {
-                float bot = h - k * (sh + gap), top = bot - sh;
-                p.setColor((cols[k] & 0x00FFFFFF) | 0x47000000);
-                c.drawRoundRect(0, top, w, bot, r, r, p);
-                float f = Math.max(0f, Math.min(1f, frac * 4f - k));
-                if (f > 0) {
-                    p.setColor(cols[k]);
-                    c.save(); c.clipRect(0, bot - sh * f, w, bot);
-                    c.drawRoundRect(0, top, w, bot, r, r, p);
-                    c.restore();
-                }
-            }
+    // dunkles Schild: offene Stopps | Ankunft am Tourende, unten der Fortschritt
+    class ShieldView extends View {
+        final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ShieldView(Context c) { super(c); }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), rad = uu(7.9f);
+            Path clip = new Path();
+            clip.addRoundRect(new RectF(0, 0, w, h), rad, rad, Path.Direction.CW);
+            c.save(); c.clipPath(clip);
+            bg.setColor(SHIELD); c.drawRect(0, 0, w, h, bg);
+            bg.setColor(0x26FFFFFF); c.drawRect(0, h - uu(2), w, h, bg);
+            bg.setColor(MINT); c.drawRect(0, h - uu(2), w * frac(), h, bg);
+            c.restore();
+            bg.setColor(0x26FFFFFF);
+            c.drawRect(w / 2f - uu(0.35f), h * 0.2f, w / 2f + uu(0.35f), h * 0.72f, bg);
+            float colW = w / 2f - uu(4);
+            Paint big1 = textPaint(fBold, 13.1f, MINT), big2 = textPaint(fBold, 11.8f, WHITE), sm = textPaint(fMed, 5.9f, 0xCCFFFFFF);
+            float lx = w / 4f, rx = w * 3f / 4f, nb = h * 0.52f, lb = h * 0.78f;
+            drawFit(c, rest.isEmpty() ? "–" : rest, lx, nb, big1, colW);
+            drawFit(c, "offen", lx, lb, sm, colW);
+            drawFit(c, eta.isEmpty() ? "–" : eta, rx, nb, big2, colW);
+            drawFit(c, "Ende", rx, lb, sm, colW);
         }
     }
 
-    // durchsichtiger Knopf: Rahmen oben blau, rechts rot, unten gelb, links grün
-    class KnobBg extends android.graphics.drawable.Drawable {
-        final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        final float r, bw;
-        KnobBg(float r, float bw) { this.r = r; this.bw = bw; }
-        @Override public void draw(android.graphics.Canvas c) {
-            android.graphics.RectF o = new android.graphics.RectF(getBounds());
-            float cx = o.centerX(), cy = o.centerY();
-            p.setStyle(android.graphics.Paint.Style.FILL);
-            // Hintergrund: Schwarz mit 50 % Deckkraft – die Karte scheint durch
-            p.setColor(0x80000000);
-            c.drawRoundRect(o, r, r, p);
-            android.graphics.RectF in = new android.graphics.RectF(o.left + bw / 2, o.top + bw / 2, o.right - bw / 2, o.bottom - bw / 2);
-            int[] cols = {0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853};
-            float[][] tri = {{o.left, o.top, o.right, o.top}, {o.right, o.top, o.right, o.bottom}, {o.right, o.bottom, o.left, o.bottom}, {o.left, o.bottom, o.left, o.top}};
-            p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(bw);
-            for (int k = 0; k < 4; k++) {
-                android.graphics.Path t = new android.graphics.Path();
-                float[] q = tri[k];
-                float ex = (q[0] - cx) * 3 + cx, ey = (q[1] - cy) * 3 + cy, fx = (q[2] - cx) * 3 + cx, fy = (q[3] - cy) * 3 + cy;
-                t.moveTo(cx, cy); t.lineTo(ex, ey); t.lineTo(fx, fy); t.close();
-                c.save(); c.clipPath(t); p.setColor(cols[k]); c.drawRoundRect(in, r - bw / 2, r - bw / 2, p); c.restore();
-            }
+    // weißer Kreis mit der Tütenzahl im ausgerollten Feld
+    class BadgeView extends View {
+        final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        BadgeView(Context c) { super(c); }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), cx = w / 2f;
+            bg.setColor(WHITE);
+            c.drawCircle(cx, cx, cx, bg);
+            Paint num = textPaint(fBold, 16.4f, PANEL), lab = textPaint(fBold, 5.2f, PANEL);
+            lab.setLetterSpacing(0.12f);
+            boolean one = "1".equals(cBags.trim());
+            drawFit(c, cBags, cx, cx + uu(3.5f), num, w * 0.8f);
+            drawFit(c, one ? "TÜTE" : "TÜTEN", cx, cx + uu(10), lab, w * 0.8f);
         }
-        @Override public void setAlpha(int a) {}
-        @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-        @Override public void getOutline(android.graphics.Outline ol) { ol.setRoundRect(getBounds(), r); }
     }
 
     void backToApp() {
@@ -358,13 +532,14 @@ public class BubbleService extends Service {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        if (bubble != null) { place(); try { wm.updateViewLayout(bubble, lp); } catch (Exception ignored) {} }
+        if (root != null) { fitPanel(); relayout(); }
     }
 
     @Override
     public void onDestroy() {
         stopWatch(); stopPulse();
-        if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
+        if (roll != null) roll.cancel();
+        if (root != null) { try { wm.removeView(root); } catch (Exception ignored) {} root = null; }
         super.onDestroy();
     }
 }
