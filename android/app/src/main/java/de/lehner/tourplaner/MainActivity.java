@@ -311,6 +311,21 @@ public class MainActivity extends Activity {
             infoName = name == null ? "" : name; infoStreet = street == null ? "" : street; infoCity = city == null ? "" : city;
             infoNote = note == null ? "" : note; infoBags = bags == null ? "" : bags;
         }
+        // Verdienst vom Bestellzähler holen (nur diese eine Adresse erlaubt)
+        @JavascriptInterface public String getText(String url) {
+            try {
+                java.net.URL u = new java.net.URL(url);
+                if (!"https".equals(u.getProtocol()) || !"zaehler.haustuerbaecker.de".equals(u.getHost())) return null;
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
+                c.setConnectTimeout(5000); c.setReadTimeout(5000); c.setUseCaches(false);
+                if (c.getResponseCode() != 200) return null;
+                try (java.io.InputStream in = c.getInputStream()) {
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                    byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0 && o.size() < 65536) o.write(b, 0, n);
+                    return o.toString("UTF-8");
+                }
+            } catch (Exception e) { return null; }
+        }
         @JavascriptInterface public void setFixed(boolean f) { infoFixed = f; }
         @JavascriptInterface public void setEta(String e) { infoEta = e == null ? "" : e; }
         @JavascriptInterface public boolean overlayOk() { return Settings.canDrawOverlays(MainActivity.this); }
