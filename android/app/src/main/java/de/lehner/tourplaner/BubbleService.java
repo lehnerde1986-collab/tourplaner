@@ -151,7 +151,7 @@ public class BubbleService extends Service {
     // unter 60 m bis zum Stopp: Feld rollt aus (ohne Hüpfen); ab 120 m Entfernung wieder eingerollt
     void checkArrival(android.location.Location l) {
         if (l != null && (lastLoc == null || !l.hasAccuracy() || !lastLoc.hasAccuracy() || l.getTime() > lastLoc.getTime() + 5000 || l.getAccuracy() <= lastLoc.getAccuracy())) lastLoc = l;
-        if (undoActive() || busy) return; // während „Rückgängig“ läuft, bleibt das Feld stehen
+        if (undoActive() || busy || confirming) return; // während „Rückgängig“ läuft, bleibt das Feld stehen
         if (Double.isNaN(dLat) || Double.isNaN(dLng)) return;
         float[] r = new float[1];
         android.location.Location.distanceBetween(l.getLatitude(), l.getLongitude(), dLat, dLng, r);
@@ -240,13 +240,12 @@ public class BubbleService extends Service {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         place();
-        knob.setOnTouchListener((v, e) -> {
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: knob.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).start(); return true;
-                case MotionEvent.ACTION_UP: knob.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); backToApp(); return true;
-                case MotionEvent.ACTION_CANCEL: knob.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); return true;
-            }
-            return false;
+        // kurzes Tippen auf die Nadel macht nichts (nur kurzes Wackeln) – lang drücken fragt „Navigation beenden?“
+        knob.setOnClickListener(v -> wiggle());
+        knob.setOnLongClickListener(v -> {
+            try { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); } catch (Exception ignored) {}
+            showConfirm();
+            return true;
         });
         try { wm.addView(root, lp); } catch (Exception e) { root = null; }
     }
@@ -460,8 +459,72 @@ public class BubbleService extends Service {
     // ---------- Ausrollen / Einrollen ----------
     ValueAnimator roll;
 
+    void wiggle() {
+        if (knob == null || (pulse != null && pulse.isRunning())) return;
+        android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(knob, "rotation", 0f, -6f, 6f, -4f, 4f, 0f);
+        knob.setPivotX(uu(PIN_W) / 2f); knob.setPivotY(uu(PIN_H));
+        a.setDuration(380); a.start();
+    }
+
+    // ---------- Navigation beenden (lang auf die Nadel drücken) ----------
+    LinearLayout confirmBox;
+    boolean confirming = false, expandedForConfirm = false;
+    Runnable confirmTimeout;
+
+    void buildConfirm() {
+        confirmBox = new LinearLayout(this);
+        confirmBox.setOrientation(LinearLayout.VERTICAL);
+        confirmBox.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t = tv(15.1f, WHITE, fBold); t.setText("Navigation beenden?");
+        TextView sub = tv(10.2f, 0xBFFFFFFF, fReg); sub.setText("Du kommst zurück in die Liefer-App.");
+        sub.setPadding(0, ui(3), 0, 0);
+        confirmBox.addView(t); confirmBox.addView(sub);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        TextView bEnd = button("Beenden", true), bStay = button("Weiter fahren", false);
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, ui(30), 1f);
+        LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(0, ui(30), 1.2f);
+        b.leftMargin = ui(6);
+        row.addView(bEnd, a); row.addView(bStay, b);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui(30));
+        rl.topMargin = ui(12);
+        confirmBox.addView(row, rl);
+        bEnd.setOnClickListener(v -> { hideConfirm(); backToApp(); });
+        bStay.setOnClickListener(v -> hideConfirm());
+        confirmBox.setVisibility(View.GONE);
+        panel.addView(confirmBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    void showConfirm() {
+        if (root == null || undoActive() || busy) return;
+        if (confirmBox == null) buildConfirm();
+        stopPulse();
+        confirming = true;
+        expandedForConfirm = !expanded;
+        for (int i = 0; i < panel.getChildCount(); i++) { View c = panel.getChildAt(i); c.setVisibility(c == confirmBox ? View.VISIBLE : View.GONE); }
+        if (!expanded) expand(); else relayout();
+        if (confirmTimeout != null) h.removeCallbacks(confirmTimeout);
+        confirmTimeout = this::hideConfirm;
+        h.postDelayed(confirmTimeout, 8000);
+    }
+
+    void hideConfirm() {
+        if (!confirming) return;
+        confirming = false;
+        if (confirmTimeout != null) h.removeCallbacks(confirmTimeout);
+        boolean close = expandedForConfirm;
+        expandedForConfirm = false;
+        Runnable restore = () -> {
+            pRow.setVisibility(View.VISIBLE); btnRow.setVisibility(View.VISIBLE);
+            if (confirmBox != null) confirmBox.setVisibility(View.GONE);
+            setTexts();
+        };
+        if (close) { collapse(true); h.postDelayed(() -> { if (!expanded && !confirming) { restore.run(); relayout(); } }, 320); }
+        else { restore.run(); relayout(); }
+    }
+
     void expand() {
-        if (root == null || expanded || !hasCustomer()) return;
+        if (root == null || expanded || (!hasCustomer() && !confirming)) return;
         expanded = true;
         int pinC = ui(PIN_W / 2f);
         shift = Math.max(0, ui(PANEL_H) / 2 - pinC);
