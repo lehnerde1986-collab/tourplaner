@@ -207,7 +207,7 @@ public class BubbleService extends Service {
 
     void addBubble() {
         fonts();
-        u = shortSide() * 0.2003f / 82f;
+        u = shortSide() * 0.2003f / 82f * 1.45f; // Größe 4 (Wunsch Dennis): knapp anderthalbmal so groß
         root = new FrameLayout(this);
         root.setPadding(ui(PAD_L), ui(PAD_T), ui(PAD_R), ui(PAD_B));
         root.setClipToPadding(false);
@@ -439,10 +439,11 @@ public class BubbleService extends Service {
 
     void place() {
         DisplayMetrics m = getResources().getDisplayMetrics();
-        // wie bisher: links mit dem Randabstand der km/h-Anzeige, Oberkante bei knapp einem Drittel der Bildschirmhöhe
-        lp.x = Math.max(0, Math.round(shortSide() * 0.0305f - uu(PAD_L)));
+        // links mit dem Randabstand der km/h-Anzeige; Nadel + Schild senkrecht mittig auf dem Bildschirm
+        lp.x = Math.max(0, Math.round(shortSide() * 0.03f - uu(PAD_L)));
         int hh = ui(PAD_T + PIN_H + SHIELD_GAP + SHIELD_H + PAD_B);
-        baseY = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.325f - uu(PAD_T))));
+        float body = uu(PIN_H + SHIELD_GAP + SHIELD_H);
+        baseY = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.5f - body / 2f - uu(PAD_T))));
         lp.y = baseY - (expanded ? shift : 0);
     }
 
