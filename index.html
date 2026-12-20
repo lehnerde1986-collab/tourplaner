@@ -1046,7 +1046,7 @@ function navBurst(btn){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('a.navb');if(!b)return;
- try{if(running()){S.navIdx=shownIdx();save();if(APP){const P=plan(),open=S.stops.filter(x=>!x.done).length;if(typeof APP.setInfo3==='function')APP.setInfo3(String(P.pos[S.navIdx]||''),String(open),String(S.stops.length));else if(typeof APP.setInfo==='function')APP.setInfo(String(P.pos[S.navIdx]||''),String(open));{const z=S.stops[S.navIdx];if(typeof APP.setDest==='function'&&z&&z.lat!=null)APP.setDest(+z.lat,+z.lng);if(typeof APP.setExact==='function')APP.setExact(!!(z&&z.lat!=null&&z.geo!=='approx'&&z.geo!=='fail'));if(typeof APP.setCustomer==='function'&&z)APP.setCustomer(z.name||'',z.street||'',[z.zip,z.city].filter(Boolean).join(' '),z.note||'',z.bags!=null?String(z.bags):'')}if(typeof APP.setEta==='function'){const e=P.lastEta??P.lastEnd;APP.setEta(e!=null?fmtT(e).replace(/^0(?=\d:)/,''):'')}}}}catch(err){}
+ try{if(running()){S.navIdx=shownIdx();save();if(APP)navInfo(S.navIdx)}}catch(err){}
  if(reduceMotion())return;
  e.preventDefault();const url=b.href;navBurst(b);
  try{navigator.vibrate&&navigator.vibrate(12)}catch(err){}
@@ -1427,6 +1427,28 @@ window.tpBubbleBack=()=>{ // Android-App: über den schwebenden Knopf zurück �
  const k=S.navIdx;if(k==null)return 1;S.navIdx=null;save();
  if(!running()||!S.stops[k]||S.stops[k].done)return 1;
  setTimeout(()=>{focusIdx=k;selIdx=null;render();const b=document.querySelector('#cur [data-c="done"]');if(b)b.click()},350);return 1};
+/* Android-App: Infos zum Stopp k an die schwebende Anzeige über Google Maps geben; liefert das Navigationsziel */
+function navInfo(k){const z=S.stops[k];if(!APP||!z)return '';
+ try{const P=plan(),open=S.stops.filter(x=>!x.done).length;
+  if(typeof APP.setInfo3==='function')APP.setInfo3(String(P.pos[k]||''),String(open),String(S.stops.length));else if(typeof APP.setInfo==='function')APP.setInfo(String(P.pos[k]||''),String(open));
+  if(typeof APP.setDest==='function'&&z.lat!=null)APP.setDest(+z.lat,+z.lng);
+  if(typeof APP.setExact==='function')APP.setExact(!!(z.lat!=null&&z.geo!=='approx'&&z.geo!=='fail'));
+  if(typeof APP.setCustomer==='function')APP.setCustomer(z.name||'',z.street||'',[z.zip,z.city].filter(Boolean).join(' '),z.note||'',z.bags!=null?String(z.bags):'');
+  if(typeof APP.setFixed==='function')APP.setFixed(!!FX[akey(z.street,z.zip,z.city)]);
+  if(typeof APP.setEta==='function'){const e=P.lastEta??P.lastEnd;APP.setEta(e!=null?fmtT(e).replace(/^0(?=\d:)/,''):'')}
+ }catch(err){}
+ return z.lat!=null&&z.geo!=='fail'?(+z.lat).toFixed(6)+','+(+z.lng).toFixed(6):addr(z)}
+// „Geliefert“ im ausgerollten Feld: Stopp abhaken, nächsten Stopp als Ziel zurückgeben (Google Maps navigiert direkt weiter)
+window.tpBubbleDeliver=()=>{if(!running())return{ok:0};const k=S.navIdx,s=S.stops[k];if(k==null||!s)return{ok:0};
+ if(!s.done){s.done=true;s.doneAt=nowMin();S.last=k}focusIdx=null;selIdx=null;
+ const n=curIdx();S.navIdx=n??null;save();try{render();lineSoon()}catch(e){}
+ if(n==null)return{ok:1,k,last:1};return{ok:1,k,n,q:navInfo(n)}};
+// „Rückgängig“ (10 Sekunden): Haken wieder weg, zurück zum alten Stopp
+window.tpBubbleUndo=k=>{const s=S.stops[k];if(!s)return{ok:0};s.done=false;delete s.doneAt;if(S.last===k)S.last=null;S.navIdx=k;save();
+ try{render();lineSoon()}catch(e){}return{ok:1,q:navInfo(k)}};
+// „Ziel setzen“: aktueller Standort (an der Haustür) wird die gemerkte Position dieses Stopps
+window.tpBubbleFix=(lat,lng)=>{const k=S.navIdx,s=S.stops[k];if(k==null||!s)return{ok:0};s.lat=lat;s.lng=lng;s.geo='manual';pinFix(s);save();
+ try{render();lineSoon()}catch(e){}navInfo(k);return{ok:1}};
 window.tpBack=()=>{const k=document.querySelector('.kmdlg,.wxpop');if(k){k.remove();return true}
  for(const id of ['#pdfbar','#stats','#mbar']){const el=$(id);if(el&&!el.hidden){el.hidden=true;return true}}return false};
 $('#bBackup').onclick=()=>{$('#mbar').hidden=true;saveNow();const d={};

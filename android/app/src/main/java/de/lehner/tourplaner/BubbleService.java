@@ -36,7 +36,10 @@ import android.widget.TextView;
  * Schwebende Anzeige über Google Maps (Entwurf „Nadel, Farbe 3“):
  *  - mintgrüne Kartennadel mit der Tütennummer, darunter ein dunkles Schild mit „offen“ und Ankunft am Tourende
  *  - kurz vor dem Stopp rollt rechts daneben ein grünes Feld mit den Kundendaten aus (wie auf dem Etikett, ohne Artikel)
- *  - Antippen = zurück in die Liefer-App, Stopp wird als geliefert markiert (wie bisher)
+ *  - im Feld: „Geliefert“ (Stopp abhaken, Google Maps navigiert sofort zum nächsten Stopp, 10 Sekunden „Rückgängig“)
+ *    und „Ziel setzen“ (aktueller Standort an der Haustür wird das gemerkte Ziel) – nur bei Stopps ohne gemerktes Ziel,
+ *    sonst per langem Drücken aufs Feld („Ziel neu setzen“)
+ *  - Antippen der Nadel = zurück in die Liefer-App (ohne abzuhaken)
  */
 public class BubbleService extends Service {
     static final String CH = "tour";
@@ -51,6 +54,9 @@ public class BubbleService extends Service {
 
     String bag = "", rest = "", total = "", eta = "";
     String cName = "", cStreet = "", cCity = "", cNote = "", cBags = "";
+    boolean cFixed = false;
+    android.location.Location lastLoc;
+    final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     double dLat = Double.NaN, dLng = Double.NaN;
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -91,6 +97,9 @@ public class BubbleService extends Service {
             bag = ex(intent, "bag", bag); rest = ex(intent, "rest", rest); total = ex(intent, "total", total); eta = ex(intent, "eta", eta);
             cName = ex(intent, "cName", cName); cStreet = ex(intent, "cStreet", cStreet); cCity = ex(intent, "cCity", cCity);
             cNote = ex(intent, "cNote", cNote); cBags = ex(intent, "cBags", cBags);
+            if (intent.hasExtra("cFixed")) cFixed = intent.getBooleanExtra("cFixed", false);
+            endUndo(false);
+            showRepin = false;
             dLat = intent.getDoubleExtra("lat", Double.NaN); dLng = intent.getDoubleExtra("lng", Double.NaN);
         }
         if (root == null && Settings.canDrawOverlays(this)) addBubble();
@@ -141,6 +150,8 @@ public class BubbleService extends Service {
 
     // unter 60 m bis zum Stopp: Feld rollt aus (ohne Hüpfen); ab 120 m Entfernung wieder eingerollt
     void checkArrival(android.location.Location l) {
+        if (l != null && (lastLoc == null || !l.hasAccuracy() || !lastLoc.hasAccuracy() || l.getTime() > lastLoc.getTime() + 5000 || l.getAccuracy() <= lastLoc.getAccuracy())) lastLoc = l;
+        if (undoActive() || busy) return; // während „Rückgängig“ läuft, bleibt das Feld stehen
         if (Double.isNaN(dLat) || Double.isNaN(dLng)) return;
         float[] r = new float[1];
         android.location.Location.distanceBetween(l.getLatitude(), l.getLongitude(), dLat, dLng, r);
@@ -163,7 +174,7 @@ public class BubbleService extends Service {
     static final float PIN_W = 72f;                    // Breite der Nadel
     static final float PIN_H = 36f + 72f * 0.7071f;    // Kreis + Spitze
     static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 4.8f;
-    static final float PANEL_H = 118f;
+    static final float PANEL_H = 156f;
     static final float PAD_L = 9f, PAD_T = 14f, PAD_R = 9f, PAD_B = 18f; // Platz fürs Hüpfen
 
     Typeface fBold, fMed, fReg;
@@ -221,7 +232,7 @@ public class BubbleService extends Service {
         knob.addView(shield, slp);
         root.addView(knob, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
-        root.setContentDescription("Zurück zur Liefer-App – Stopp geliefert");
+        knob.setContentDescription("Zurück zur Liefer-App");
         setTexts();
         lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -229,7 +240,7 @@ public class BubbleService extends Service {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         place();
-        root.setOnTouchListener((v, e) -> {
+        knob.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: knob.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).start(); return true;
                 case MotionEvent.ACTION_UP: knob.animate().scaleX(1f).scaleY(1f).setDuration(80).start(); backToApp(); return true;
@@ -288,6 +299,70 @@ public class BubbleService extends Service {
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         nlp.topMargin = ui(7.2f);
         panel.addView(pNoteBox, nlp);
+
+        // Knöpfe: Geliefert | Ziel setzen  (während „Rückgängig“: Hinweis + Rückgängig)
+        btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.CENTER_VERTICAL);
+        bDone = button("✓  Geliefert", true);
+        bPin = button("Ziel setzen", false);
+        undoInfo = tv(11f, WHITE, fBold);
+        undoInfo.setText("✓ Geliefert");
+        undoInfo.setGravity(Gravity.CENTER_VERTICAL);
+        bUndo = button("Rückgängig", false);
+        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, ui(30), 1.15f);
+        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, ui(30), 1f);
+        b2.leftMargin = ui(6);
+        LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(0, ui(30), 1f);
+        LinearLayout.LayoutParams b4 = new LinearLayout.LayoutParams(0, ui(30), 1.15f);
+        b4.leftMargin = ui(6);
+        btnRow.addView(bDone, b1); btnRow.addView(bPin, b2); btnRow.addView(undoInfo, b3); btnRow.addView(bUndo, b4);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui(30));
+        rlp.topMargin = ui(9);
+        panel.addView(btnRow, rlp);
+        bDone.setOnClickListener(v -> deliver());
+        bPin.setOnClickListener(v -> setTarget());
+        bUndo.setOnClickListener(v -> undo());
+        // langes Drücken aufs Feld: „Ziel neu setzen“ auch bei schon gemerkten Stopps
+        panel.setOnLongClickListener(v -> {
+            if (undoActive() || !cFixed) return false;
+            showRepin = true; showButtons();
+            try { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); } catch (Exception ignored) {}
+            return true;
+        });
+        showButtons();
+    }
+
+    LinearLayout btnRow;
+    TextView bDone, bPin, bUndo, undoInfo;
+    boolean showRepin = false, busy = false;
+
+    TextView button(String text, boolean filled) {
+        TextView b = tv(10.5f, filled ? PANEL : WHITE, fBold);
+        b.setText(text);
+        b.setGravity(Gravity.CENTER);
+        b.setSingleLine(true);
+        b.setEllipsize(TextUtils.TruncateAt.END);
+        b.setPadding(ui(4), 0, ui(4), 0);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(uu(15));
+        if (filled) g.setColor(WHITE); else { g.setColor(0x14FFFFFF); g.setStroke(Math.max(1, ui(0.7f)), 0xCCFFFFFF); }
+        android.content.res.ColorStateList ripple = android.content.res.ColorStateList.valueOf(filled ? 0x3300594F : 0x33FFFFFF);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(ripple, g, null));
+        b.setClickable(true);
+        return b;
+    }
+
+    void showButtons() {
+        if (btnRow == null) return;
+        boolean u = undoActive();
+        bDone.setVisibility(u ? View.GONE : View.VISIBLE);
+        boolean pinVis = !u && (!cFixed || showRepin);
+        bPin.setVisibility(pinVis ? View.VISIBLE : View.GONE);
+        if (pinVis && !pinMsg) bPin.setText(cFixed ? "Ziel neu setzen" : "Ziel setzen");
+        undoInfo.setVisibility(u ? View.VISIBLE : View.GONE);
+        bUndo.setVisibility(u ? View.VISIBLE : View.GONE);
+        bDone.setEnabled(!busy); bDone.setAlpha(busy ? 0.6f : 1f);
     }
 
     // Feld reicht von der Nadelmitte bis knapp vor die runden Knöpfe von Google Maps (rechts)
@@ -322,6 +397,7 @@ public class BubbleService extends Service {
         badge.invalidate();
         // Ort steht bündig unter der Straße (rechts vom Tüten-Kreis)
         pCity.setPadding(hasBags ? ui(35.4f + 7.9f) : 0, 0, 0, 0);
+        showButtons();
         fitPanel();
     }
 
@@ -525,8 +601,152 @@ public class BubbleService extends Service {
     }
 
     void backToApp() {
+        try { startActivity(backIntent()); } catch (Exception ignored) {}
+        stopSelf();
+    }
+
+    // Notlösung, falls die Liefer-App gerade nicht im Hintergrund erreichbar ist: öffnen und dort abhaken lassen (wie früher)
+    void deliverViaApp() {
         try { startActivity(backIntent().putExtra("bubble", true)); } catch (Exception ignored) {}
         stopSelf();
+    }
+
+    // ---------- Geliefert → sofort weiter zum nächsten Stopp ----------
+    int undoK = -1, undoLeft = 0;
+    boolean undoLast = false, pinMsg = false;
+    String nBag, nRest, nTotal, nEta, nName, nStreet, nCity, nNote, nBags;
+    boolean nFixed;
+    double nLat, nLng;
+    Runnable tick;
+
+    boolean undoActive() { return undoK >= 0; }
+
+    static org.json.JSONObject parse(String r) {
+        try { Object o = new org.json.JSONTokener(r).nextValue(); if (o instanceof String) o = new org.json.JSONTokener((String) o).nextValue(); return o instanceof org.json.JSONObject ? (org.json.JSONObject) o : null; }
+        catch (Exception e) { return null; }
+    }
+
+    void deliver() {
+        if (busy || undoActive()) return;
+        busy = true; showButtons();
+        try { bDone.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Exception ignored) {}
+        final boolean[] answered = {false};
+        Runnable fallback = () -> { if (!answered[0]) { answered[0] = true; busy = false; deliverViaApp(); } };
+        boolean sent = MainActivity.runJs("JSON.stringify(window.tpBubbleDeliver?tpBubbleDeliver():{ok:0})", r -> {
+            if (answered[0]) return;
+            answered[0] = true; busy = false;
+            org.json.JSONObject j = r == null ? null : parse(r);
+            if (j == null || j.optInt("ok") != 1) { deliverViaApp(); return; }
+            undoK = j.optInt("k", -1);
+            undoLast = j.optInt("last") == 1;
+            if (!undoLast) {
+                takeNext();
+                // Pin und Schild zeigen schon den nächsten Stopp, das Feld noch den gerade gelieferten
+                bag = nBag; rest = nRest; total = nTotal; eta = nEta; dLat = nLat; dLng = nLng;
+                pin.invalidate(); shield.invalidate();
+                navTo(j.optString("q", ""));
+            }
+            startUndo();
+        });
+        if (!sent) { answered[0] = true; busy = false; deliverViaApp(); return; }
+        h.postDelayed(fallback, 4000);
+    }
+
+    // die Liefer-App hat die Infos zum nächsten Stopp gerade gesetzt
+    void takeNext() {
+        nBag = MainActivity.infoBag; nRest = MainActivity.infoRest; nTotal = MainActivity.infoTotal; nEta = MainActivity.infoEta;
+        nName = MainActivity.infoName; nStreet = MainActivity.infoStreet; nCity = MainActivity.infoCity; nNote = MainActivity.infoNote; nBags = MainActivity.infoBags;
+        nFixed = MainActivity.infoFixed; nLat = MainActivity.infoLat; nLng = MainActivity.infoLng;
+    }
+
+    void applyNext() {
+        bag = nBag; rest = nRest; total = nTotal; eta = nEta; dLat = nLat; dLng = nLng;
+        cName = nName; cStreet = nStreet; cCity = nCity; cNote = nNote; cBags = nBags; cFixed = nFixed;
+        if (ll == null) watchLocation();
+    }
+
+    void navTo(String q) {
+        if (q == null || q.isEmpty()) return;
+        try {
+            String d = q.matches("-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?") ? q : android.net.Uri.encode(q);
+            Intent nav = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=" + d + "&mode=d"));
+            nav.setPackage("com.google.android.apps.maps");
+            nav.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(nav);
+        } catch (Exception ignored) {}
+    }
+
+    void startUndo() {
+        undoLeft = 10;
+        undoInfo.setText(undoLast ? "✓ Letzter Stopp" : "✓ Geliefert");
+        bUndo.setText("Rückgängig · " + undoLeft);
+        showButtons();
+        if (tick != null) h.removeCallbacks(tick);
+        tick = new Runnable() { @Override public void run() {
+            undoLeft--;
+            if (undoLeft <= 0) { endUndo(true); return; }
+            bUndo.setText("Rückgängig · " + undoLeft);
+            h.postDelayed(this, 1000);
+        } };
+        h.postDelayed(tick, 1000);
+    }
+
+    // Zeit abgelaufen: endgültig – Feld rollt ein und zeigt ab jetzt den nächsten Stopp
+    void endUndo(boolean finished) {
+        if (tick != null) h.removeCallbacks(tick);
+        tick = null;
+        if (!undoActive()) return;
+        undoK = -1; showRepin = false;
+        if (!finished) { showButtons(); return; }
+        if (undoLast) { undoLast = false; backToApp(); return; }
+        applyNext();
+        collapse(true);
+        h.postDelayed(() -> { if (!expanded) { setTexts(); showButtons(); relayout(); } }, 320);
+    }
+
+    void undo() {
+        if (!undoActive() || busy) return;
+        int k = undoK;
+        busy = true;
+        if (tick != null) h.removeCallbacks(tick);
+        boolean sent = MainActivity.runJs("JSON.stringify(window.tpBubbleUndo?tpBubbleUndo(" + k + "):{ok:0})", r -> {
+            busy = false;
+            org.json.JSONObject j = r == null ? null : parse(r);
+            undoK = -1; undoLast = false;
+            if (j != null && j.optInt("ok") == 1) {
+                takeNext(); applyNext();   // die Liefer-App hat den alten Stopp wieder gesetzt
+                navTo(j.optString("q", ""));
+            }
+            setTexts(); showButtons(); relayout();
+        });
+        if (!sent) { busy = false; undoK = -1; backToApp(); }
+    }
+
+    // ---------- Ziel setzen: Standort an der Haustür merken ----------
+    void pinNote(String t) {
+        pinMsg = true; bPin.setText(t);
+        h.postDelayed(() -> { pinMsg = false; showButtons(); }, 2500);
+    }
+
+    void setTarget() {
+        if (busy || undoActive()) return;
+        android.location.Location l = lastLoc;
+        if (l == null || System.currentTimeMillis() - l.getTime() > 30000) { pinNote("Kein GPS"); return; }
+        if (l.hasAccuracy() && l.getAccuracy() > 25) { pinNote("GPS zu ungenau"); return; }
+        final double la = l.getLatitude(), ln = l.getLongitude();
+        busy = true;
+        boolean sent = MainActivity.runJs(String.format(java.util.Locale.US, "JSON.stringify(window.tpBubbleFix?tpBubbleFix(%.7f,%.7f):{ok:0})", la, ln), r -> {
+            busy = false;
+            org.json.JSONObject j = r == null ? null : parse(r);
+            if (j != null && j.optInt("ok") == 1) {
+                cFixed = true; showRepin = false; dLat = la; dLng = ln;
+                try { bPin.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Exception ignored) {}
+                pinMsg = true; bPin.setText("✓ Gespeichert");
+                h.postDelayed(() -> { pinMsg = false; showButtons(); }, 2500);
+            } else pinNote("Fehlgeschlagen");
+            showButtons();
+        });
+        if (!sent) { busy = false; pinNote("App nicht bereit"); }
     }
 
     @Override
@@ -539,6 +759,7 @@ public class BubbleService extends Service {
     public void onDestroy() {
         stopWatch(); stopPulse();
         if (roll != null) roll.cancel();
+        h.removeCallbacksAndMessages(null);
         if (root != null) { try { wm.removeView(root); } catch (Exception ignored) {} root = null; }
         super.onDestroy();
     }
