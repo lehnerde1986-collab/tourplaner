@@ -174,6 +174,15 @@ public class BubbleService extends Service {
     static final float PIN_W = 72f;                    // Breite der Nadel
     static final float PIN_H = 36f + 72f * 0.7071f;    // Kreis + Spitze
     static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 4.8f;
+    // Schild in Größe 4 (1,45), Nadel etwas kleiner (1,45 × 0,85) – bezogen auf die Feld-Einheit (1,15)
+    static final float KS = 1.45f / 1.15f, KP = 1.45f * 0.85f / 1.15f;
+    float up(float v) { return uu(v) * KP; }
+    float us(float v) { return uu(v) * KS; }
+    int pinLeft() { return Math.max(0, Math.round((us(SHIELD_W) - up(PIN_W)) / 2f)); }
+    int pinCx() { return pinLeft() + Math.round(up(PIN_W) / 2f); }
+    int pinCy() { return Math.round(up(PIN_W) / 2f); }
+    // Glaskante (Rahmen 6)
+    static final int GLASS = 0x66FFFFFF, GLASS_IN = 0x33FFFFFF, GLASS_PIN = 0xAAFFFFFF;
     static final float PANEL_H = 156f;
     static final float PAD_L = 9f, PAD_T = 14f, PAD_R = 9f, PAD_B = 18f; // Platz fürs Hüpfen
 
@@ -207,7 +216,7 @@ public class BubbleService extends Service {
 
     void addBubble() {
         fonts();
-        u = shortSide() * 0.2003f / 82f * 1.45f; // Größe 4 (Wunsch Dennis): knapp anderthalbmal so groß
+        u = shortSide() * 0.2003f / 82f * 1.15f; // ausrollendes Feld: etwas größer als ursprünglich, Text passt gut
         root = new FrameLayout(this);
         root.setPadding(ui(PAD_L), ui(PAD_T), ui(PAD_R), ui(PAD_B));
         root.setClipToPadding(false);
@@ -223,11 +232,12 @@ public class BubbleService extends Service {
         knob.setElevation(uu(6)); // liegt immer über dem ausrollenden Feld
         pin = new PinView(this);
         pin.setLayerType(View.LAYER_TYPE_SOFTWARE, null); // für den Schatten
-        knob.addView(pin, new LinearLayout.LayoutParams(ui(PIN_W), ui(PIN_H)));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Math.round(up(PIN_W)), Math.round(up(PIN_H)));
+        plp.leftMargin = pinLeft();
+        knob.addView(pin, plp);
         shield = new ShieldView(this);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ui(SHIELD_W), ui(SHIELD_H));
-        slp.topMargin = ui(SHIELD_GAP);
-        slp.leftMargin = ui((PIN_W - SHIELD_W) / 2f);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Math.round(us(SHIELD_W)), Math.round(us(SHIELD_H)));
+        slp.topMargin = Math.round(us(SHIELD_GAP));
         shield.setElevation(uu(3));
         knob.addView(shield, slp);
         root.addView(knob, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
@@ -257,10 +267,17 @@ public class BubbleService extends Service {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(PANEL);
         bg.setCornerRadius(uu(9.8f));
-        panel.setBackground(bg);
+        bg.setStroke(Math.max(2, ui(2.4f)), GLASS);
+        GradientDrawable inner = new GradientDrawable();
+        inner.setColor(0);
+        inner.setCornerRadius(uu(9.8f) - uu(3.4f));
+        inner.setStroke(Math.max(1, ui(0.6f)), GLASS_IN);
+        android.graphics.drawable.LayerDrawable pbg = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg, inner});
+        pbg.setLayerInset(1, ui(3.4f), ui(3.4f), ui(3.4f), ui(3.4f));
+        panel.setBackground(pbg);
         panel.setElevation(uu(4));
         // links beginnt das Feld in der Mitte der Nadel – der Inhalt fängt rechts neben der Nadel an
-        panel.setPadding(ui(PIN_W / 2f + 14.4f), ui(6), ui(13), ui(6));
+        panel.setPadding(Math.round(up(PIN_W) / 2f + uu(14.4f)), ui(6), ui(13), ui(6));
 
         pRow = new LinearLayout(this);
         pRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -389,7 +406,7 @@ public class BubbleService extends Service {
     int panelWidth() {
         DisplayMetrics m = getResources().getDisplayMetrics();
         int right = Math.round(m.widthPixels * 0.825f);
-        int left = (lp != null ? lp.x : 0) + ui(PAD_L) + ui(PIN_W / 2f);
+        int left = (lp != null ? lp.x : 0) + ui(PAD_L) + pinCx();
         int w = right - left;
         return Math.max(ui(150), Math.min(w, ui(330)));
     }
@@ -441,8 +458,8 @@ public class BubbleService extends Service {
         DisplayMetrics m = getResources().getDisplayMetrics();
         // links mit dem Randabstand der km/h-Anzeige; Nadel + Schild senkrecht mittig auf dem Bildschirm
         lp.x = Math.max(0, Math.round(shortSide() * 0.03f - uu(PAD_L)));
-        int hh = ui(PAD_T + PIN_H + SHIELD_GAP + SHIELD_H + PAD_B);
-        float body = uu(PIN_H + SHIELD_GAP + SHIELD_H);
+        float body = up(PIN_H) + us(SHIELD_GAP + SHIELD_H);
+        int hh = Math.round(uu(PAD_T + PAD_B) + body);
         baseY = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.5f - body / 2f - uu(PAD_T))));
         lp.y = baseY - (expanded ? shift : 0);
     }
@@ -463,7 +480,7 @@ public class BubbleService extends Service {
     void wiggle() {
         if (knob == null || (pulse != null && pulse.isRunning())) return;
         android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(knob, "rotation", 0f, -6f, 6f, -4f, 4f, 0f);
-        knob.setPivotX(uu(PIN_W) / 2f); knob.setPivotY(uu(PIN_H));
+        knob.setPivotX(pinCx()); knob.setPivotY(up(PIN_H));
         a.setDuration(380); a.start();
     }
 
@@ -527,12 +544,12 @@ public class BubbleService extends Service {
     void expand() {
         if (root == null || expanded || (!hasCustomer() && !confirming)) return;
         expanded = true;
-        int pinC = ui(PIN_W / 2f);
+        int pinC = pinCy();
         shift = Math.max(0, ui(PANEL_H) / 2 - pinC);
         FrameLayout.LayoutParams kl = (FrameLayout.LayoutParams) knob.getLayoutParams();
         kl.topMargin = shift;
         FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) panel.getLayoutParams();
-        pl.leftMargin = pinC;
+        pl.leftMargin = pinCx();
         pl.topMargin = shift + pinC - ui(PANEL_H) / 2;
         pl.width = panelWidth();
         fitPanel();
@@ -582,8 +599,8 @@ public class BubbleService extends Service {
 
     void startPulse() {
         if (knob == null || expanded || (pulse != null && pulse.isRunning())) return;
-        knob.setPivotX(uu(PIN_W) / 2f);
-        knob.setPivotY(uu(PIN_H));
+        knob.setPivotX(pinCx());
+        knob.setPivotY(up(PIN_H));
         android.animation.ObjectAnimator sx = android.animation.ObjectAnimator.ofFloat(knob, "scaleX", 1f, 1.13f);
         android.animation.ObjectAnimator sy = android.animation.ObjectAnimator.ofFloat(knob, "scaleY", 1f, 1.13f);
         android.animation.ObjectAnimator ty = android.animation.ObjectAnimator.ofFloat(knob, "translationY", 0f, -uu(4));
@@ -624,23 +641,27 @@ public class BubbleService extends Service {
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         PinView(Context c) { super(c); }
         @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), r = w / 2f - uu(1.5f), cx = w / 2f, cy = w / 2f;
+            float w = getWidth(), r = w / 2f - up(2.8f), cx = w / 2f, cy = w / 2f;
             float tip = cy + r * 1.4142f;
             Path p = new Path();
             RectF o = new RectF(cx - r, cy - r, cx + r, cy + r);
             p.arcTo(o, 135, 270, true);
-            p.lineTo(cx, Math.min(tip, getHeight() - uu(1)));
+            p.lineTo(cx, Math.min(tip, getHeight() - up(1)));
             p.close();
             fill.setColor(MINT);
-            fill.setShadowLayer(uu(3), 0, uu(1.5f), 0x66000000);
+            fill.setShadowLayer(up(3), 0, up(1.5f), 0x66000000);
             c.drawPath(p, fill);
+            // Glaskante
+            Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
+            st.setStyle(Paint.Style.STROKE); st.setStrokeWidth(up(2.6f)); st.setStrokeJoin(Paint.Join.ROUND); st.setColor(GLASS_PIN);
+            c.drawPath(p, st);
             boolean has = !bag.isEmpty();
-            Paint lab = textPaint(fBold, 5.9f, PIN_LABEL);
+            Paint lab = textPaint(fBold, 5.9f * KP, PIN_LABEL);
             lab.setLetterSpacing(0.2f);
-            Paint num = textPaint(fBold, 29.5f, PIN_TEXT);
+            Paint num = textPaint(fBold, 29.5f * KP, PIN_TEXT);
             num.setLetterSpacing(-0.02f);
-            c.drawText(has ? "TÜTE" : "TOUR", cx, cy - uu(9), lab);
-            drawFit(c, has ? bag : "↩", cx, cy + uu(15), num, r * 1.6f);
+            c.drawText(has ? "TÜTE" : "TOUR", cx, cy - up(9), lab);
+            drawFit(c, has ? bag : "↩", cx, cy + up(15), num, r * 1.6f);
         }
     }
 
@@ -649,18 +670,28 @@ public class BubbleService extends Service {
         final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         ShieldView(Context c) { super(c); }
         @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), rad = uu(7.9f);
+            float w = getWidth(), h = getHeight(), rad = us(7.9f);
             Path clip = new Path();
             clip.addRoundRect(new RectF(0, 0, w, h), rad, rad, Path.Direction.CW);
             c.save(); c.clipPath(clip);
             bg.setColor(SHIELD); c.drawRect(0, 0, w, h, bg);
-            bg.setColor(0x26FFFFFF); c.drawRect(0, h - uu(2), w, h, bg);
-            bg.setColor(MINT); c.drawRect(0, h - uu(2), w * frac(), h, bg);
+            float by = h - us(2.4f);   // Fortschritt liegt knapp über der Glaskante
+            bg.setColor(0x26FFFFFF); c.drawRect(0, by - us(2), w, by, bg);
+            bg.setColor(MINT); c.drawRect(0, by - us(2), w * frac(), by, bg);
             c.restore();
+            // Glaskante: halbdurchsichtiger heller Rand, innen eine feine zweite Linie
+            Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
+            st.setStyle(Paint.Style.STROKE);
+            float bw = us(2.4f);
+            st.setStrokeWidth(bw); st.setColor(GLASS);
+            c.drawRoundRect(new RectF(bw / 2f, bw / 2f, w - bw / 2f, h - bw / 2f), rad - bw / 2f, rad - bw / 2f, st);
+            float iw = us(0.6f), io = bw * 1.4f;
+            st.setStrokeWidth(iw); st.setColor(GLASS_IN);
+            c.drawRoundRect(new RectF(io, io, w - io, h - io), Math.max(0, rad - io), Math.max(0, rad - io), st);
             bg.setColor(0x26FFFFFF);
-            c.drawRect(w / 2f - uu(0.35f), h * 0.2f, w / 2f + uu(0.35f), h * 0.72f, bg);
-            float colW = w / 2f - uu(4);
-            Paint big1 = textPaint(fBold, 13.1f, MINT), big2 = textPaint(fBold, 11.8f, WHITE), sm = textPaint(fMed, 5.9f, 0xCCFFFFFF);
+            c.drawRect(w / 2f - us(0.35f), h * 0.2f, w / 2f + us(0.35f), h * 0.72f, bg);
+            float colW = w / 2f - us(4);
+            Paint big1 = textPaint(fBold, 13.1f * KS, MINT), big2 = textPaint(fBold, 11.8f * KS, WHITE), sm = textPaint(fMed, 5.9f * KS, 0xCCFFFFFF);
             float lx = w / 4f, rx = w * 3f / 4f, nb = h * 0.52f, lb = h * 0.78f;
             drawFit(c, rest.isEmpty() ? "–" : rest, lx, nb, big1, colW);
             drawFit(c, "offen", lx, lb, sm, colW);
