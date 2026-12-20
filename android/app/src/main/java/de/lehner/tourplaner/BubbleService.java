@@ -139,12 +139,12 @@ public class BubbleService extends Service {
 
     boolean hasCustomer() { return !cName.isEmpty() || !cStreet.isEmpty(); }
 
-    // unter 75 m bis zum Stopp: Feld rollt aus (ohne Hüpfen); ab 120 m Entfernung wieder eingerollt
+    // unter 60 m bis zum Stopp: Feld rollt aus (ohne Hüpfen); ab 120 m Entfernung wieder eingerollt
     void checkArrival(android.location.Location l) {
         if (Double.isNaN(dLat) || Double.isNaN(dLng)) return;
         float[] r = new float[1];
         android.location.Location.distanceBetween(l.getLatitude(), l.getLongitude(), dLat, dLng, r);
-        if (r[0] <= 75) { if (hasCustomer()) { stopPulse(); expand(); } else startPulse(); }
+        if (r[0] <= 60) { if (hasCustomer()) { stopPulse(); expand(); } else startPulse(); }
         else if (r[0] > 120) { stopPulse(); collapse(true); }
     }
 
