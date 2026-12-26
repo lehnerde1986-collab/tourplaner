@@ -980,7 +980,7 @@ function drawMarkers(P){
  S.stops.forEach((s,i)=>{if(s.lat==null)return;
   L2.push({lat:s.lat,lng:s.lng,label:P.pos[i]||'?',color:gcol(s.g),cls:[s.done?'done':'',s.geo==='approx'?'approx':'',selIdx===i?'sel':''].join(' '),
    title:(s.name||''),z:selIdx===i?900:0,onClick:()=>select(i,true),
-   onDrag:(a,b)=>{s.lat=a;s.lng=b;s.geo='manual';pinFix(s);save();render();lineSoon();toast('Position gemerkt – gilt ab jetzt bei jeder Tour')}})});
+   /* Pins sind fest – Position ändern nur über „Pin setzen“ beim Stopp (kein versehentliches Verschieben mehr) */})});
  const sig=JSON.stringify([M.kind,L2.map(o=>[o.lat,o.lng,o.label,o.color,o.cls,o.z,o.img||''])]);
  if(sig===mkSig)return;mkSig=sig;
  M.markers(L2);
