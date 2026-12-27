@@ -666,12 +666,29 @@ public class BubbleService extends Service {
             st.setStyle(Paint.Style.STROKE); st.setStrokeWidth(up(2.6f)); st.setStrokeJoin(Paint.Join.ROUND); st.setColor(GLASS_PIN);
             c.drawPath(p, st);
             boolean has = !bag.isEmpty();
-            Paint lab = textPaint(fBold, 5.9f * KP, PIN_LABEL);
-            lab.setLetterSpacing(0.2f);
-            Paint num = textPaint(fBold, 29.5f * KP, PIN_TEXT);
+            // Vorschlag 3: dunkle Schrift mit Mint-Neonschein, Zahl füllt die Nadel
+            int glow = 0xFFA0FFEB;
+            Paint lab = textPaint(fBold, 1f, PIN_TEXT);
+            lab.setTextSize(r * 0.24f); lab.setLetterSpacing(0.25f);
+            Rect lb = new Rect(); String lt = has ? "TÜTE" : "TOUR";
+            lab.getTextBounds(lt, 0, lt.length(), lb);
+            float ly = cy - r * 0.80f - lb.top;
+            String n = has ? bag : "↩";
+            Paint num = textPaint(fBold, 1f, PIN_TEXT);
             num.setLetterSpacing(-0.02f);
-            c.drawText(has ? "TÜTE" : "TOUR", cx, cy - up(9), lab);
-            drawFit(c, has ? bag : "↩", cx, cy + up(15), num, r * 1.6f);
+            num.setTextSize(r * 1.9f);
+            Rect nb = new Rect(); num.getTextBounds(n, 0, n.length(), nb);
+            float maxW = (n.length() > 1 ? 1.30f : 1.0f) * r, avail = r * 1.42f;
+            float k = Math.min(1f, Math.min(maxW / Math.max(1, nb.width()), avail / Math.max(1, nb.height())));
+            num.setTextSize(num.getTextSize() * k);
+            num.getTextBounds(n, 0, n.length(), nb);
+            float top = cy - r * 0.48f, ny = top + (avail - nb.height()) / 2f - nb.top;
+            for (int i = 0; i < 2; i++) {
+                lab.setShadowLayer(r * 0.08f, 0, 0, glow); num.setShadowLayer(r * 0.09f, 0, 0, glow);
+                c.drawText(lt, cx, ly, lab);
+                Paint.Align al = num.getTextAlign(); num.setTextAlign(Paint.Align.LEFT);
+                c.drawText(n, cx - nb.exactCenterX(), ny, num); num.setTextAlign(al);
+            }
         }
     }
 
