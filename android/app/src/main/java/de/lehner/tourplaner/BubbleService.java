@@ -680,11 +680,11 @@ public class BubbleService extends Service {
             fill.setShader(new RadialGradient(cx, tip + up(1.5f), up(9), new int[]{0x99000000, 0x00000000}, null, Shader.TileMode.CLAMP));
             c.save(); c.scale(1f, 0.3f, cx, tip + up(1.5f)); c.drawCircle(cx, tip + up(1.5f), up(9), fill); c.restore();
             // Metallnadel
-            Path n = new Path();
+            Path ndl = new Path();
             float nw = up(2.6f);
-            n.moveTo(cx - nw, cy + r * 0.8f); n.lineTo(cx + nw, cy + r * 0.8f); n.lineTo(cx + up(0.25f), tip - up(1)); n.lineTo(cx, tip); n.lineTo(cx - up(0.25f), tip - up(1)); n.close();
+            ndl.moveTo(cx - nw, cy + r * 0.8f); ndl.lineTo(cx + nw, cy + r * 0.8f); ndl.lineTo(cx + up(0.25f), tip - up(1)); ndl.lineTo(cx, tip); ndl.lineTo(cx - up(0.25f), tip - up(1)); ndl.close();
             fill.setShader(new LinearGradient(cx - nw, 0, cx + nw, 0, new int[]{0xFF8C9E9E, 0xFFF7FFFF, 0xFF66787A}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
-            c.drawPath(n, fill);
+            c.drawPath(ndl, fill);
             // Glaskopf
             fill.setShader(new RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.4f, new int[]{0xFF9EEDD9, MINT, 0xFF1F8070}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
             fill.setShadowLayer(up(3), 0, up(1.5f), 0x66000000);
