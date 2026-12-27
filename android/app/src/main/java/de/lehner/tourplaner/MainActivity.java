@@ -206,7 +206,31 @@ public class MainActivity extends Activity {
         try { stopService(new Intent(this, BubbleService.class)); } catch (Exception ignored) {}
     }
 
-    @Override protected void onResume() { super.onResume(); web.onResume(); stopBubble(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); stopBubble(); askMapsAccess(); }
+
+    boolean mapsAccess() {
+        String v = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        return v != null && v.contains(getPackageName());
+    }
+
+    // einmal am Tag fragen: Benachrichtigungszugriff für den Fortschrittsring (Restweg aus Google Maps)
+    void askMapsAccess() {
+        if (mapsAccess() || !Settings.canDrawOverlays(this)) return;
+        String today = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.GERMANY).format(new java.util.Date());
+        if (today.equals(getPreferences(MODE_PRIVATE).getString("askedMaps", ""))) return;
+        getPreferences(MODE_PRIVATE).edit().putString("askedMaps", today).apply();
+        new AlertDialog.Builder(this)
+                .setTitle("Fortschritt bis zum nächsten Stopp")
+                .setMessage("Damit die Linie um die Nadel zeigt, wie weit es noch bis zum nächsten Stopp ist, liest die App den Restweg aus der Navigation von Google Maps.\n\nDafür auf der nächsten Seite „Tourplaner“ antippen und den Zugriff erlauben.\n\nIst der Schalter grau? Dann zuerst in den App-Infos von Tourplaner oben rechts auf ⋮ tippen und „Eingeschränkte Einstellungen zulassen“ wählen.")
+                .setPositiveButton("Erlauben", (d, w) -> {
+                    try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignored) {}
+                })
+                .setNeutralButton("App-Infos", (d, w) -> {
+                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
+                })
+                .setNegativeButton("Später", null)
+                .show();
+    }
     @Override protected void onDestroy() { if (inst == this) inst = null; super.onDestroy(); }
 
     // für die schwebende Anzeige: Befehl in der Liefer-App ausführen, ohne sie zu öffnen

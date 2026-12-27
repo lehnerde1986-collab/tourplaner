@@ -65,9 +65,68 @@ public class BubbleService extends Service {
 
     @Override public IBinder onBind(Intent i) { return null; }
 
+    static BubbleService inst;
+
+    // ---------- Tag/Nacht wie Google Maps (nach Sonnenauf- und -untergang am Standort) ----------
+    boolean night = false;
+    int cCard() { return night ? 0xF2303134 : 0xF7FFFFFF; }
+    int cText() { return night ? 0xFFE8EAED : 0xFF202124; }
+    int cSub() { return night ? 0xFFBDC1C6 : 0xFF5F6368; }
+    int cAcc() { return night ? 0xFF8AB4F8 : 0xFF1A73E8; }
+    int cTrack() { return night ? 0xFF5F6368 : 0xFFDADCE0; }
+    int cEdge() { return night ? 0x33FFFFFF : 0x1F000000; }
+
+    static double sunUtc(double lat, double lng, int doy, boolean rise) {
+        double lh = lng / 15.0, t = doy + ((rise ? 6 : 18) - lh) / 24.0;
+        double M = 0.9856 * t - 3.289;
+        double L = M + 1.916 * Math.sin(Math.toRadians(M)) + 0.020 * Math.sin(Math.toRadians(2 * M)) + 282.634;
+        L = ((L % 360) + 360) % 360;
+        double RA = Math.toDegrees(Math.atan(0.91764 * Math.tan(Math.toRadians(L))));
+        RA = ((RA % 360) + 360) % 360;
+        RA = (RA + (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90)) / 15.0;
+        double sd = 0.39782 * Math.sin(Math.toRadians(L)), cd = Math.cos(Math.asin(sd));
+        double ch = (Math.cos(Math.toRadians(90.833)) - sd * Math.sin(Math.toRadians(lat))) / (cd * Math.cos(Math.toRadians(lat)));
+        if (ch > 1) return rise ? 99 : -99;    // Sonne geht nicht auf
+        if (ch < -1) return rise ? -99 : 99;   // geht nicht unter
+        double H = (rise ? 360 - Math.toDegrees(Math.acos(ch)) : Math.toDegrees(Math.acos(ch))) / 15.0;
+        double T = H + RA - 0.06571 * t - 6.622;
+        return (((T - lh) % 24) + 24) % 24;
+    }
+
+    void updateNight() {
+        double lat = 48.40, lng = 9.20;   // ohne Standort: Schwäbische Alb
+        if (lastLoc != null) { lat = lastLoc.getLatitude(); lng = lastLoc.getLongitude(); }
+        java.util.Calendar u = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+        double now = u.get(java.util.Calendar.HOUR_OF_DAY) + u.get(java.util.Calendar.MINUTE) / 60.0;
+        int doy = u.get(java.util.Calendar.DAY_OF_YEAR);
+        double r = sunUtc(lat, lng, doy, true), st = sunUtc(lat, lng, doy, false);
+        boolean n = now < r || now > st;
+        if (n != night) { night = n; if (pin != null) { pin.invalidate(); shield.invalidate(); pillName.invalidate(); pillTown.invalidate(); } }
+    }
+
+    // ---------- Fortschritt bis zum nächsten Stopp: Restweg aus der Navigation von Google Maps ----------
+    static volatile int mapsMeters = -1, mapsSec = -1;
+    double legM = -1, legS = -1; float legFrac = 0f; long legReset = 0;
+    void resetLeg() { legM = -1; legS = -1; legFrac = 0f; legReset = System.currentTimeMillis(); if (pin != null) pin.invalidate(); }
+    void onMaps(int meters, int sec) {
+        if (System.currentTimeMillis() - legReset < 4000) return;   // Maps zeigt kurz noch den alten Weg
+        float f = -1;
+        if (meters >= 0) { if (meters > legM) legM = meters; if (legM > 0) f = (float) (1 - meters / legM); }
+        else if (sec >= 0) { if (sec > legS) legS = sec; if (legS > 0) f = (float) (1 - sec / legS); }
+        if (f < 0) return;
+        legFrac = Math.max(0f, Math.min(1f, f));
+        if (pin != null) pin.invalidate();
+    }
+    static void mapsInfo(int meters, int sec) {
+        mapsMeters = meters; mapsSec = sec;
+        BubbleService b = inst;
+        if (b != null) b.h.post(() -> b.onMaps(meters, sec));
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        inst = this;
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
     }
 
@@ -105,7 +164,9 @@ public class BubbleService extends Service {
             endUndo(false);
             showRepin = false;
             dLat = intent.getDoubleExtra("lat", Double.NaN); dLng = intent.getDoubleExtra("lng", Double.NaN);
+            resetLeg();
         }
+        updateNight();
         if (root == null && Settings.canDrawOverlays(this)) addBubble();
         else if (root != null) { collapse(false); setTexts(); relayout(); }
         stopPulse();
@@ -155,6 +216,7 @@ public class BubbleService extends Service {
     // unter 60 m bis zum Stopp: Feld rollt aus (ohne Hüpfen); ab 120 m Entfernung wieder eingerollt
     void checkArrival(android.location.Location l) {
         if (l != null && (lastLoc == null || !l.hasAccuracy() || !lastLoc.hasAccuracy() || l.getTime() > lastLoc.getTime() + 5000 || l.getAccuracy() <= lastLoc.getAccuracy())) lastLoc = l;
+        updateNight();
         if (undoActive() || busy || confirming) return; // während „Rückgängig“ läuft, bleibt das Feld stehen
         if (Double.isNaN(dLat) || Double.isNaN(dLng)) return;
         float[] r = new float[1];
@@ -177,7 +239,7 @@ public class BubbleService extends Service {
 
     static final float PIN_W = 72f;                    // Breite der Nadel
     static final float PIN_H = 36f + 72f * 0.7071f;    // Kreis + Spitze
-    static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 0f, PILL_H = 19.5f, PILL_GAP = 2.7f;
+    static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 0f, PILL_H = 19.5f, ADDR_H = 26f, PILL_GAP = 2.7f;
     PillView pillName, pillTown;
     // Schild in Größe 4 (1,45), Nadel etwas kleiner (1,45 × 0,85) – bezogen auf die Feld-Einheit (1,15)
     static final float KS = 1.45f / 1.15f, KP = 1.45f * 0.85f / 1.15f;
@@ -188,7 +250,7 @@ public class BubbleService extends Service {
     int pinCy() { return Math.round(up(PIN_W) / 2f); }
     // Glaskante (Rahmen 6)
     static final int FROST = 0xD92A6670; // Mattglas (Look 3)
-    static final int GLASS = 0x8CFFFFFF, GLASS_IN = 0x33FFFFFF, GLASS_PIN = 0xAAFFFFFF;
+    static final int GLASS = 0x66FFFFFF, GLASS_IN = 0x33FFFFFF, GLASS_PIN = 0xAAFFFFFF;
     static final float PANEL_H = 156f;
     static final float PAD_L = 9f, PAD_T = 14f, PAD_R = 9f, PAD_B = 18f; // Platz fürs Hüpfen
 
@@ -249,7 +311,7 @@ public class BubbleService extends Service {
         // darunter zwei Pillen: Nachname und Ort des Stopps, zu dem du gerade fährst
         pillName = new PillView(this, true); pillTown = new PillView(this, false);
         for (PillView pv : new PillView[]{pillName, pillTown}) {
-            LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(Math.round(us(SHIELD_W)), Math.round(us(PILL_H)));
+            LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(Math.round(us(SHIELD_W)), Math.round(us(pv == pillTown ? ADDR_H : PILL_H)));
             q.topMargin = Math.round(us(PILL_GAP));
             pv.setElevation(uu(3));
             knob.addView(pv, q);
@@ -473,7 +535,7 @@ public class BubbleService extends Service {
         DisplayMetrics m = getResources().getDisplayMetrics();
         // links mit dem Randabstand der km/h-Anzeige; Nadel + Schild senkrecht mittig auf dem Bildschirm
         lp.x = Math.max(0, Math.round(shortSide() * 0.03f - uu(PAD_L)));
-        float body = up(PIN_H) + us(SHIELD_GAP + SHIELD_H) + (pillsShown() ? 2 * us(PILL_GAP + PILL_H) : 0);
+        float body = up(PIN_H) + us(SHIELD_GAP + SHIELD_H) + (pillsShown() ? us(2 * PILL_GAP + PILL_H + ADDR_H) : 0);
         int hh = Math.round(uu(PAD_T + PAD_B) + body);
         baseY = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.5f - body / 2f - uu(PAD_T))));
         lp.y = baseY - (expanded ? shift : 0);
@@ -652,38 +714,48 @@ public class BubbleService extends Service {
         p.setTextSize(old);
     }
 
-    // Look 3: Kartennadel mit Glasglanz, um den Kopf ein gelber Ring für den Tourfortschritt
+    // Vorschlag 4b: Kartennadel mit Glasglanz; außen läuft eine Linie um die ganze Nadel = Fortschritt bis zum nächsten Stopp
+    static Path drop(float cx, float cy, float R, float tip) {
+        float th = (float) Math.toDegrees(Math.acos(R / Math.max(R + 1, tip - cy)));
+        Path p = new Path();
+        RectF o = new RectF(cx - R, cy - R, cx + R, cy + R);
+        p.moveTo(cx, cy - R);
+        p.arcTo(o, -90, 180 - th, false);   // oben → rechts runter
+        p.lineTo(cx, tip);
+        float a = (float) Math.toRadians(90 + th);
+        p.lineTo(cx + R * (float) Math.cos(a), cy + R * (float) Math.sin(a));
+        p.arcTo(o, 90 + th, 180 - th, false); // links wieder hoch
+        p.close();
+        return p;
+    }
     class PinView extends View {
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         PinView(Context c) { super(c); }
         @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), cx = w / 2f, cy = w / 2f;
-            float ringR = w / 2f - up(2.6f), ringW = up(3.4f);
-            float r = ringR - ringW / 2f - up(2.4f);
-            // Ring: Spur + Fortschritt
+            float w = getWidth(), H = getHeight(), cx = w / 2f, cy = w / 2f;
+            float ringW = up(3.0f), halo = up(5.4f), d = up(4.6f);
+            float rc = w / 2f - halo / 2f - up(0.4f), r = rc - d;
+            float tipC = H - halo / 2f - up(0.2f), tipP = tipC - d * 1.7f;
+            Path out = drop(cx, cy, rc, tipC);
             Paint rg = new Paint(Paint.ANTI_ALIAS_FLAG);
-            rg.setStyle(Paint.Style.STROKE); rg.setStrokeWidth(ringW); rg.setStrokeCap(Paint.Cap.ROUND);
-            RectF ro = new RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR);
-            rg.setColor(0x38FFFFFF); c.drawOval(ro, rg);
-            float fr = frac();
-            if (fr > 0) { rg.setColor(0xFFFFD35C); c.drawArc(ro, -90, Math.max(2f, 360f * fr), false, rg); }
-            // Nadel: Kreis + Spitze, die Spitze sitzt unten direkt auf dem Balken
-            float tip = getHeight() - up(0.5f);
-            Path p = new Path();
-            float ang = (float) Math.toDegrees(Math.acos(r / Math.max(r + 1, tip - cy)));
-            p.arcTo(new RectF(cx - r, cy - r, cx + r, cy + r), 90 + ang, 360 - 2 * ang, true);
-            p.lineTo(cx, tip);
-            p.close();
+            rg.setStyle(Paint.Style.STROKE); rg.setStrokeJoin(Paint.Join.ROUND); rg.setStrokeCap(Paint.Cap.ROUND);
+            rg.setStrokeWidth(halo); rg.setColor(night ? 0x80202124 : 0xD9FFFFFF); c.drawPath(out, rg);
+            rg.setStrokeWidth(ringW); rg.setColor(night ? 0x38FFFFFF : 0x2E202124); c.drawPath(out, rg);
+            if (legFrac > 0.005f) {
+                android.graphics.PathMeasure pm = new android.graphics.PathMeasure(out, false);
+                Path seg = new Path();
+                pm.getSegment(0, pm.getLength() * legFrac, seg, true);
+                rg.setColor(cAcc()); c.drawPath(seg, rg);
+            }
+            Path p = drop(cx, cy, r, tipP);
             fill.setShader(new RadialGradient(cx - r * 0.35f, cy - r * 0.45f, r * 1.5f, new int[]{0xFFA5F0DD, MINT, 0xFF1D7F70}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-            fill.setShadowLayer(up(3), 0, up(1.5f), 0x66000000);
+            fill.setShadowLayer(up(2.5f), 0, up(1.2f), 0x55000000);
             c.drawPath(p, fill);
             fill.clearShadowLayer(); fill.setShader(null);
-            // Glanz oben
             fill.setColor(0x47FFFFFF);
             c.drawOval(new RectF(cx - r * 0.75f, cy - r * 0.82f, cx + r * 0.2f, cy - r * 0.4f), fill);
-            // helle Glaskante
             Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
-            st.setStyle(Paint.Style.STROKE); st.setStrokeWidth(up(2.2f)); st.setStrokeJoin(Paint.Join.ROUND); st.setColor(0xB3FFFFFF);
+            st.setStyle(Paint.Style.STROKE); st.setStrokeWidth(up(2.0f)); st.setStrokeJoin(Paint.Join.ROUND); st.setColor(0xBFFFFFFF);
             c.drawPath(p, st);
             boolean has = !bag.isEmpty();
             // Vorschlag 3: dunkle Schrift mit Mint-Neonschein, Zahl füllt die Nadel
@@ -718,29 +790,22 @@ public class BubbleService extends Service {
         final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         ShieldView(Context c) { super(c); }
         @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), rad = us(7.9f);
-            Path clip = new Path();
-            clip.addRoundRect(new RectF(0, 0, w, h), rad, rad, Path.Direction.CW);
-            c.save(); c.clipPath(clip);
-            bg.setColor(FROST); c.drawRect(0, 0, w, h, bg);
-            float by = h - us(2.4f);   // Fortschritt liegt knapp über der Glaskante
-            bg.setColor(0x26FFFFFF); c.drawRect(0, by - us(2), w, by, bg);
-            bg.setColor(MINT); c.drawRect(0, by - us(2), w * frac(), by, bg);
-            c.restore();
-            // Glaskante: halbdurchsichtiger heller Rand, innen eine feine zweite Linie
-            Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
-            st.setStyle(Paint.Style.STROKE);
-            float bw = us(2.4f);
-            st.setStrokeWidth(bw); st.setColor(GLASS);
-            c.drawRoundRect(new RectF(bw / 2f, bw / 2f, w - bw / 2f, h - bw / 2f), rad - bw / 2f, rad - bw / 2f, st);
-            float iw = us(0.6f), io = bw * 1.4f;
-            st.setStrokeWidth(iw); st.setColor(GLASS_IN);
-            c.drawRoundRect(new RectF(io, io, w - io, h - io), Math.max(0, rad - io), Math.max(0, rad - io), st);
-            bg.setColor(0x26FFFFFF);
-            c.drawRect(w / 2f - us(0.35f), h * 0.2f, w / 2f + us(0.35f), h * 0.72f, bg);
+            float w = getWidth(), h = getHeight(), rad = us(7.9f), e = us(0.5f);
+            bg.setStyle(Paint.Style.FILL); bg.setColor(cCard());
+            c.drawRoundRect(new RectF(0, 0, w, h), rad, rad, bg);
+            bg.setStyle(Paint.Style.STROKE); bg.setStrokeWidth(e); bg.setColor(cEdge());
+            c.drawRoundRect(new RectF(e / 2, e / 2, w - e / 2, h - e / 2), rad, rad, bg);
+            bg.setStyle(Paint.Style.FILL);
+            // Gesamttour: dicker Balken unten
+            float bh = us(2.7f), bx = us(5.6f), by = h - us(4.3f) - bh;
+            bg.setColor(cTrack()); c.drawRoundRect(new RectF(bx, by, w - bx, by + bh), bh / 2, bh / 2, bg);
+            float fw = (w - 2 * bx) * frac();
+            if (fw > 0) { bg.setColor(cAcc()); c.drawRoundRect(new RectF(bx, by, bx + Math.max(bh, fw), by + bh), bh / 2, bh / 2, bg); }
+            bg.setColor(cTrack());
+            c.drawRect(w / 2f - us(0.3f), h * 0.18f, w / 2f + us(0.3f), h * 0.66f, bg);
             float colW = w / 2f - us(4);
-            Paint big1 = textPaint(fBold, 13.1f * KS, MINT), big2 = textPaint(fBold, 11.8f * KS, WHITE), sm = textPaint(fMed, 5.9f * KS, 0xCCFFFFFF);
-            float lx = w / 4f, rx = w * 3f / 4f, nb = h * 0.52f, lb = h * 0.78f;
+            Paint big1 = textPaint(fBold, 13.1f * KS, cAcc()), big2 = textPaint(fBold, 11.8f * KS, cText()), sm = textPaint(fMed, 5.9f * KS, cSub());
+            float lx = w / 4f, rx = w * 3f / 4f, nb = h * 0.47f, lb = h * 0.68f;
             drawFit(c, rest.isEmpty() ? "–" : rest, lx, nb, big1, colW);
             drawFit(c, "offen", lx, lb, sm, colW);
             drawFit(c, eta.isEmpty() ? "–" : eta, rx, nb, big2, colW);
@@ -759,12 +824,14 @@ public class BubbleService extends Service {
     }
     // Ort ohne Postleitzahl
     String town() { return (cCity == null ? "" : cCity).replaceAll("^\\s*\\d{4,5}\\s*", "").trim(); }
+    // Straße mit Hausnummer (nur wenn oben ein Name steht, sonst steht die Straße schon in der ersten Pille)
+    String street() { return (cName == null || cName.trim().isEmpty() || cStreet == null) ? "" : cStreet.trim(); }
     boolean pillsShown() { return hasCustomer() && (!surname().isEmpty() || !town().isEmpty()); }
     void updatePills() {
         if (pillName == null) return;
         boolean on = pillsShown();
         pillName.setVisibility(on && !surname().isEmpty() ? View.VISIBLE : View.GONE);
-        pillTown.setVisibility(on && !town().isEmpty() ? View.VISIBLE : View.GONE);
+        pillTown.setVisibility(on && !(town().isEmpty() && street().isEmpty()) ? View.VISIBLE : View.GONE);
         pillName.invalidate(); pillTown.invalidate();
     }
 
@@ -772,27 +839,45 @@ public class BubbleService extends Service {
     class PillView extends View {
         final boolean name; final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         PillView(Context c, boolean name) { super(c); this.name = name; }
-        @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), r = h / 2f, bw = us(2.4f);
-            bg.setStyle(Paint.Style.FILL); bg.setColor(FROST);
-            c.drawRoundRect(new RectF(0, 0, w, h), r, r, bg);
-            bg.setStyle(Paint.Style.STROKE); bg.setStrokeWidth(bw); bg.setColor(GLASS);
-            c.drawRoundRect(new RectF(bw / 2f, bw / 2f, w - bw / 2f, h - bw / 2f), r - bw / 2f, r - bw / 2f, bg);
-            // Text zuerst messen, dann Symbol + Text gemeinsam mittig setzen
-            float iy = h / 2f, s = us(3.9f), gap = us(2.6f), side = us(4.5f);
-            String txt = name ? surname() : town();
-            Paint tp = textPaint(name ? fBold : fMed, (name ? 9.0f : 8.2f) * KS, WHITE);
-            tp.setTextAlign(Paint.Align.LEFT);
-            float maxW = w - 2 * side - 2 * s - gap, tw = tp.measureText(txt);
+        String fit(Paint tp, String txt, float maxW) {
+            float tw = tp.measureText(txt);
             if (tw > maxW && tw > 0) tp.setTextSize(Math.max(tp.getTextSize() * maxW / tw, uu(5f) * KS));
             String out = txt; while (tp.measureText(out) > maxW && out.length() > 2) out = out.substring(0, out.length() - 2) + "…";
+            return out;
+        }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), r = Math.min(h / 2f, us(9.75f)), e = us(0.5f);
+            bg.setStyle(Paint.Style.FILL); bg.setColor(cCard());
+            c.drawRoundRect(new RectF(0, 0, w, h), r, r, bg);
+            bg.setStyle(Paint.Style.STROKE); bg.setStrokeWidth(e); bg.setColor(cEdge());
+            c.drawRoundRect(new RectF(e / 2, e / 2, w - e / 2, h - e / 2), r, r, bg);
+            bg.setStyle(Paint.Style.FILL);
+            float side = us(4.5f);
+            if (!name) {
+                // Straße mit Hausnummer, darunter der Ort
+                String st = street(), tw = town();
+                Paint a = textPaint(fMed, 8.0f * KS, cText()), b = textPaint(fMed, 6.6f * KS, cSub());
+                float maxW = w - 2 * side;
+                if (st.isEmpty() || tw.isEmpty()) {
+                    Paint one = st.isEmpty() ? b : a; String t = fit(one, st.isEmpty() ? tw : st, maxW);
+                    if (st.isEmpty()) one.setColor(cText());
+                    Paint.FontMetrics fm = one.getFontMetrics();
+                    c.drawText(t, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, one);
+                } else {
+                    String t1 = fit(a, st, maxW), t2 = fit(b, tw, maxW);
+                    c.drawText(t1, w / 2f, h * 0.47f, a);
+                    c.drawText(t2, w / 2f, h * 0.80f, b);
+                }
+                return;
+            }
+            float iy = h / 2f, s = us(3.9f), gap = us(2.6f);
+            Paint tp = textPaint(fBold, 9.0f * KS, cText());
+            tp.setTextAlign(Paint.Align.LEFT);
+            String out = fit(tp, surname(), w - 2 * side - 2 * s - gap);
             float total = 2 * s + gap + tp.measureText(out), start = Math.max(side, (w - total) / 2f);
             float ix = start + s, x0 = start + 2 * s + gap;
-            bg.setStyle(Paint.Style.FILL); bg.setColor(MINT);
-            if (name) { c.drawCircle(ix, iy - s * 0.45f, s * 0.55f, bg); c.drawRoundRect(new RectF(ix - s, iy + s * 0.2f, ix + s, iy + s * 1.15f), s, s, bg); }
-            else { Path p = new Path(); p.addCircle(ix, iy - s * 0.35f, s * 0.85f, Path.Direction.CW); c.drawPath(p, bg);
-                Path t = new Path(); t.moveTo(ix - s * 0.75f, iy); t.lineTo(ix + s * 0.75f, iy); t.lineTo(ix, iy + s * 1.2f); t.close(); c.drawPath(t, bg);
-                bg.setColor(SHIELD); c.drawCircle(ix, iy - s * 0.35f, s * 0.34f, bg); }
+            bg.setColor(cAcc());
+            c.drawCircle(ix, iy - s * 0.45f, s * 0.55f, bg); c.drawRoundRect(new RectF(ix - s, iy + s * 0.2f, ix + s, iy + s * 1.15f), s, s, bg);
             Paint.FontMetrics fm = tp.getFontMetrics();
             c.drawText(out, x0, iy - (fm.ascent + fm.descent) / 2f, tp);
         }
@@ -857,7 +942,7 @@ public class BubbleService extends Service {
                 takeNext();
                 // Pin und Schild zeigen schon den nächsten Stopp, das Feld noch den gerade gelieferten
                 bag = nBag; rest = nRest; total = nTotal; eta = nEta; dLat = nLat; dLng = nLng;
-                pin.invalidate(); shield.invalidate(); updatePills();
+                resetLeg(); pin.invalidate(); shield.invalidate(); updatePills();
                 navTo(j.optString("q", ""));
             }
             startUndo();
@@ -939,7 +1024,7 @@ public class BubbleService extends Service {
             org.json.JSONObject j = r == null ? null : parse(r);
             undoK = -1; undoLast = false;
             if (j != null && j.optInt("ok") == 1) {
-                takeNext(); applyNext();   // die Liefer-App hat den alten Stopp wieder gesetzt
+                takeNext(); applyNext(); resetLeg();   // die Liefer-App hat den alten Stopp wieder gesetzt
                 navTo(j.optString("q", ""));
             }
             setTexts(); showButtons(); relayout();
@@ -982,6 +1067,7 @@ public class BubbleService extends Service {
 
     @Override
     public void onDestroy() {
+        if (inst == this) inst = null;
         stopWatch(); stopPulse();
         if (roll != null) roll.cancel();
         h.removeCallbacksAndMessages(null);
