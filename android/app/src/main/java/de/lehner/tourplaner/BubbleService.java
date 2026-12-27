@@ -672,17 +672,18 @@ public class BubbleService extends Service {
             lab.setTextSize(r * 0.24f); lab.setLetterSpacing(0.25f);
             Rect lb = new Rect(); String lt = has ? "TÜTE" : "TOUR";
             lab.getTextBounds(lt, 0, lt.length(), lb);
-            float ly = cy - r * 0.80f - lb.top;
+            float ly = cy - r * 0.70f - lb.top;
             String n = has ? bag : "↩";
             Paint num = textPaint(fBold, 1f, PIN_TEXT);
             num.setLetterSpacing(-0.02f);
             num.setTextSize(r * 1.9f);
             Rect nb = new Rect(); num.getTextBounds(n, 0, n.length(), nb);
-            float maxW = (n.length() > 1 ? 1.30f : 1.0f) * r, avail = r * 1.42f;
+            // sicherer Bereich innerhalb der Blase, für ein- und zweistellige Zahlen
+            float maxW = (n.length() > 1 ? 1.12f : 0.95f) * r, avail = r * 1.02f;
             float k = Math.min(1f, Math.min(maxW / Math.max(1, nb.width()), avail / Math.max(1, nb.height())));
             num.setTextSize(num.getTextSize() * k);
             num.getTextBounds(n, 0, n.length(), nb);
-            float top = cy - r * 0.48f, ny = top + (avail - nb.height()) / 2f - nb.top;
+            float top = cy - r * 0.42f, ny = top + (avail - nb.height()) / 2f - nb.top;
             for (int i = 0; i < 2; i++) {
                 lab.setShadowLayer(r * 0.08f, 0, 0, glow); num.setShadowLayer(r * 0.09f, 0, 0, glow);
                 c.drawText(lt, cx, ly, lab);
