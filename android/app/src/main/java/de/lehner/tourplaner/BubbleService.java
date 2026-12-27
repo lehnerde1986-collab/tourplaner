@@ -740,20 +740,21 @@ public class BubbleService extends Service {
             c.drawRoundRect(new RectF(0, 0, w, h), r, r, bg);
             bg.setStyle(Paint.Style.STROKE); bg.setStrokeWidth(bw); bg.setColor(GLASS);
             c.drawRoundRect(new RectF(bw / 2f, bw / 2f, w - bw / 2f, h - bw / 2f), r - bw / 2f, r - bw / 2f, bg);
-            // Symbol
-            float ix = us(4.2f) + us(4f), iy = h / 2f, s = us(3.9f);
+            // Text zuerst messen, dann Symbol + Text gemeinsam mittig setzen
+            float iy = h / 2f, s = us(3.9f), gap = us(2.6f), side = us(4.5f);
+            String txt = name ? surname() : town();
+            Paint tp = textPaint(name ? fBold : fMed, (name ? 9.0f : 8.2f) * KS, WHITE);
+            tp.setTextAlign(Paint.Align.LEFT);
+            float maxW = w - 2 * side - 2 * s - gap, tw = tp.measureText(txt);
+            if (tw > maxW && tw > 0) tp.setTextSize(Math.max(tp.getTextSize() * maxW / tw, uu(5f) * KS));
+            String out = txt; while (tp.measureText(out) > maxW && out.length() > 2) out = out.substring(0, out.length() - 2) + "…";
+            float total = 2 * s + gap + tp.measureText(out), start = Math.max(side, (w - total) / 2f);
+            float ix = start + s, x0 = start + 2 * s + gap;
             bg.setStyle(Paint.Style.FILL); bg.setColor(MINT);
             if (name) { c.drawCircle(ix, iy - s * 0.45f, s * 0.55f, bg); c.drawRoundRect(new RectF(ix - s, iy + s * 0.2f, ix + s, iy + s * 1.15f), s, s, bg); }
             else { Path p = new Path(); p.addCircle(ix, iy - s * 0.35f, s * 0.85f, Path.Direction.CW); c.drawPath(p, bg);
                 Path t = new Path(); t.moveTo(ix - s * 0.75f, iy); t.lineTo(ix + s * 0.75f, iy); t.lineTo(ix, iy + s * 1.2f); t.close(); c.drawPath(t, bg);
                 bg.setColor(SHIELD); c.drawCircle(ix, iy - s * 0.35f, s * 0.34f, bg); }
-            // Text, wird bei Bedarf kleiner, damit nichts abgeschnitten wird
-            String txt = name ? surname() : town();
-            Paint tp = textPaint(name ? fBold : fMed, (name ? 9.0f : 8.2f) * KS, WHITE);
-            tp.setTextAlign(Paint.Align.LEFT);
-            float x0 = ix + s + us(2.6f), maxW = w - x0 - us(4.5f), tw = tp.measureText(txt);
-            if (tw > maxW && tw > 0) tp.setTextSize(Math.max(tp.getTextSize() * maxW / tw, uu(5f) * KS));
-            String out = txt; while (tp.measureText(out) > maxW && out.length() > 2) out = out.substring(0, out.length() - 2) + "…";
             Paint.FontMetrics fm = tp.getFontMetrics();
             c.drawText(out, x0, iy - (fm.ascent + fm.descent) / 2f, tp);
         }
