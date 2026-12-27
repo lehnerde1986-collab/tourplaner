@@ -107,7 +107,82 @@ public class BubbleService extends Service {
     // ---------- Fortschritt bis zum nächsten Stopp: Restweg aus der Navigation von Google Maps ----------
     static volatile int mapsMeters = -1, mapsSec = -1;
     double legM = -1, legS = -1; float legFrac = 0f; long legReset = 0;
-    void resetLeg() { legM = -1; legS = -1; legFrac = 0f; legReset = System.currentTimeMillis(); if (pin != null) pin.invalidate(); }
+    void resetLeg() {
+        legM = -1; legS = -1; legFrac = 0f; legReset = System.currentTimeMillis();
+        route = null; legTotal = -1; lastFetch = 0;
+        if (pin != null) pin.invalidate();
+        if (lastLoc != null) fetchRoute(lastLoc);
+    }
+
+    // ---------- Weg über die Straße: einmal pro Stopp die Route holen (freier Routendienst wie bei der Kartenlinie), dann mit GPS mitrechnen ----------
+    double[] rx, ry, rcum; double rLat0, rLng0, routeLen, legTotal = -1; double[] route; boolean fetching = false; long lastFetch = 0;
+    static final String[] OSRM = {"https://router.project-osrm.org", "https://routing.openstreetmap.de/routed-car"};
+
+    void fetchRoute(android.location.Location l) {
+        if (fetching || Double.isNaN(dLat) || Double.isNaN(dLng) || l == null) return;
+        fetching = true; lastFetch = System.currentTimeMillis();
+        final double tLat = dLat, tLng = dLng, fLat = l.getLatitude(), fLng = l.getLongitude();
+        new Thread(() -> {
+            double[][] pts = null;
+            for (String base : OSRM) {
+                try {
+                    String u = String.format(java.util.Locale.US, "%s/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson", base, fLng, fLat, tLng, tLat);
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                    c.setConnectTimeout(7000); c.setReadTimeout(9000); c.setRequestProperty("User-Agent", "Tourplaner-App");
+                    if (c.getResponseCode() != 200) { c.disconnect(); continue; }
+                    java.io.InputStream in = c.getInputStream();
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                    in.close(); c.disconnect();
+                    org.json.JSONArray co = new org.json.JSONObject(bo.toString("UTF-8")).getJSONArray("routes").getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates");
+                    pts = new double[co.length()][];
+                    for (int i = 0; i < co.length(); i++) { org.json.JSONArray q = co.getJSONArray(i); pts[i] = new double[]{q.getDouble(1), q.getDouble(0)}; }
+                    if (pts.length >= 2) break; else pts = null;
+                } catch (Exception ignored) {}
+            }
+            final double[][] res = pts;
+            h.post(() -> {
+                fetching = false;
+                if (res == null || tLat != dLat || tLng != dLng) return;   // inzwischen anderes Ziel
+                setRoute(res);
+                if (lastLoc != null) legUpdate(lastLoc);
+            });
+        }).start();
+    }
+
+    void setRoute(double[][] p) {
+        rLat0 = p[0][0]; rLng0 = p[0][1];
+        double kx = Math.cos(Math.toRadians(rLat0)) * 111320, ky = 110540;
+        rx = new double[p.length]; ry = new double[p.length]; rcum = new double[p.length];
+        for (int i = 0; i < p.length; i++) {
+            rx[i] = (p[i][1] - rLng0) * kx; ry[i] = (p[i][0] - rLat0) * ky;
+            if (i > 0) rcum[i] = rcum[i - 1] + Math.hypot(rx[i] - rx[i - 1], ry[i] - ry[i - 1]);
+        }
+        routeLen = rcum[p.length - 1];
+        route = new double[]{routeLen};
+    }
+
+    void legUpdate(android.location.Location l) {
+        if (l == null || Double.isNaN(dLat) || Double.isNaN(dLng)) return;
+        long now = System.currentTimeMillis();
+        if (route == null) { if (now - lastFetch > 20000) fetchRoute(l); return; }
+        double kx = Math.cos(Math.toRadians(rLat0)) * 111320, ky = 110540;
+        double px = (l.getLongitude() - rLng0) * kx, py = (l.getLatitude() - rLat0) * ky;
+        double best = Double.MAX_VALUE, along = 0;
+        for (int i = 0; i < rx.length - 1; i++) {
+            double ax = rx[i], ay = ry[i], bx = rx[i + 1] - ax, by = ry[i + 1] - ay, L2 = bx * bx + by * by;
+            double t = L2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * bx + (py - ay) * by) / L2)) : 0;
+            double dx = px - (ax + t * bx), dy = py - (ay + t * by), d = dx * dx + dy * dy;
+            if (d < best) { best = d; along = rcum[i] + t * Math.sqrt(L2); }
+        }
+        // weit weg vom Weg (anders gefahren): Route ab hier neu holen
+        if (Math.sqrt(best) > 120 && now - lastFetch > 30000) { fetchRoute(l); }
+        double rem = Math.max(0, routeLen - along);
+        if (legTotal < rem) legTotal = rem;
+        if (legTotal <= 0) return;
+        legFrac = (float) Math.max(0, Math.min(1, 1 - rem / legTotal));
+        if (pin != null) pin.invalidate();
+    }
     void onMaps(int meters, int sec) {
         if (System.currentTimeMillis() - legReset < 4000) return;   // Maps zeigt kurz noch den alten Weg
         float f = -1;
@@ -217,6 +292,7 @@ public class BubbleService extends Service {
     void checkArrival(android.location.Location l) {
         if (l != null && (lastLoc == null || !l.hasAccuracy() || !lastLoc.hasAccuracy() || l.getTime() > lastLoc.getTime() + 5000 || l.getAccuracy() <= lastLoc.getAccuracy())) lastLoc = l;
         updateNight();
+        legUpdate(lastLoc);
         if (undoActive() || busy || confirming) return; // während „Rückgängig“ läuft, bleibt das Feld stehen
         if (Double.isNaN(dLat) || Double.isNaN(dLng)) return;
         float[] r = new float[1];
