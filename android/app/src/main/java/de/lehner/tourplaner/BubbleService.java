@@ -176,8 +176,8 @@ public class BubbleService extends Service {
     int shortSide() { DisplayMetrics m = getResources().getDisplayMetrics(); return Math.min(m.widthPixels, m.heightPixels); }
 
     static final float PIN_W = 72f;                    // Breite der Nadel
-    static final float PIN_H = 106f;    // Stecknadel: Kopf + Nadel + Wellen an der Spitze
-    static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 4.8f, PILL_H = 19.5f, PILL_GAP = 2.7f;
+    static final float PIN_H = 36f + 72f * 0.7071f;    // Kreis + Spitze
+    static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 0f, PILL_H = 19.5f, PILL_GAP = 2.7f;
     PillView pillName, pillTown;
     // Schild in Größe 4 (1,45), Nadel etwas kleiner (1,45 × 0,85) – bezogen auf die Feld-Einheit (1,15)
     static final float KS = 1.45f / 1.15f, KP = 1.45f * 0.85f / 1.15f;
@@ -187,7 +187,8 @@ public class BubbleService extends Service {
     int pinCx() { return pinLeft() + Math.round(up(PIN_W) / 2f); }
     int pinCy() { return Math.round(up(PIN_W) / 2f); }
     // Glaskante (Rahmen 6)
-    static final int GLASS = 0x66FFFFFF, GLASS_IN = 0x33FFFFFF, GLASS_PIN = 0xAAFFFFFF;
+    static final int FROST = 0xD92A6670; // Mattglas (Look 3)
+    static final int GLASS = 0x8CFFFFFF, GLASS_IN = 0x33FFFFFF, GLASS_PIN = 0xAAFFFFFF;
     static final float PANEL_H = 156f;
     static final float PAD_L = 9f, PAD_T = 14f, PAD_R = 9f, PAD_B = 18f; // Platz fürs Hüpfen
 
@@ -651,51 +652,39 @@ public class BubbleService extends Service {
         p.setTextSize(old);
     }
 
-    // Stecknadel (Nadel 2): runder Glaskopf mit der Tütennummer, Metallnadel, an der Spitze laufen Wellen auf der Karte
+    // Look 3: Kartennadel mit Glasglanz, um den Kopf ein gelber Ring für den Tourfortschritt
     class PinView extends View {
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float phase = 0f;
-        ValueAnimator wave;
-        PinView(Context c) {
-            super(c);
-            wave = ValueAnimator.ofFloat(0f, 1f);
-            wave.setDuration(2400); wave.setRepeatCount(ValueAnimator.INFINITE);
-            wave.setInterpolator(new android.view.animation.LinearInterpolator());
-            wave.addUpdateListener(a -> { phase = (float) a.getAnimatedValue(); invalidate(); });
-        }
-        @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); if (!wave.isStarted()) wave.start(); }
-        @Override protected void onDetachedFromWindow() { wave.cancel(); super.onDetachedFromWindow(); }
+        PinView(Context c) { super(c); }
         @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), r = w / 2f - up(2.8f), cx = w / 2f, cy = w / 2f;
-            float tip = Math.min(cy + r * 1.75f, getHeight() - up(12));
-            // Wellen an der Spitze
-            Paint wp = new Paint(Paint.ANTI_ALIAS_FLAG);
-            wp.setStyle(Paint.Style.STROKE); wp.setStrokeWidth(up(1.6f));
-            for (int k = 0; k < 3; k++) {
-                float q = (phase + k / 3f) % 1f, rx = up(3) + q * up(31), ry = rx * 0.32f;
-                wp.setColor(Color.argb(Math.round((1 - q) * 205), 64, 242, 204));
-                c.drawOval(new RectF(cx - rx, tip + up(1) - ry, cx + rx, tip + up(1) + ry), wp);
-            }
-            // Schatten an der Spitze
-            fill.setShader(new RadialGradient(cx, tip + up(1.5f), up(9), new int[]{0x99000000, 0x00000000}, null, Shader.TileMode.CLAMP));
-            c.save(); c.scale(1f, 0.3f, cx, tip + up(1.5f)); c.drawCircle(cx, tip + up(1.5f), up(9), fill); c.restore();
-            // Metallnadel
-            Path ndl = new Path();
-            float nw = up(2.6f);
-            ndl.moveTo(cx - nw, cy + r * 0.8f); ndl.lineTo(cx + nw, cy + r * 0.8f); ndl.lineTo(cx + up(0.25f), tip - up(1)); ndl.lineTo(cx, tip); ndl.lineTo(cx - up(0.25f), tip - up(1)); ndl.close();
-            fill.setShader(new LinearGradient(cx - nw, 0, cx + nw, 0, new int[]{0xFF8C9E9E, 0xFFF7FFFF, 0xFF66787A}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
-            c.drawPath(ndl, fill);
-            // Glaskopf
-            fill.setShader(new RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.4f, new int[]{0xFF9EEDD9, MINT, 0xFF1F8070}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+            float w = getWidth(), cx = w / 2f, cy = w / 2f;
+            float ringR = w / 2f - up(2.6f), ringW = up(3.4f);
+            float r = ringR - ringW / 2f - up(2.4f);
+            // Ring: Spur + Fortschritt
+            Paint rg = new Paint(Paint.ANTI_ALIAS_FLAG);
+            rg.setStyle(Paint.Style.STROKE); rg.setStrokeWidth(ringW); rg.setStrokeCap(Paint.Cap.ROUND);
+            RectF ro = new RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR);
+            rg.setColor(0x38FFFFFF); c.drawOval(ro, rg);
+            float fr = frac();
+            if (fr > 0) { rg.setColor(0xFFFFD35C); c.drawArc(ro, -90, Math.max(2f, 360f * fr), false, rg); }
+            // Nadel: Kreis + Spitze, die Spitze sitzt unten direkt auf dem Balken
+            float tip = getHeight() - up(0.5f);
+            Path p = new Path();
+            float ang = (float) Math.toDegrees(Math.acos(r / Math.max(r + 1, tip - cy)));
+            p.arcTo(new RectF(cx - r, cy - r, cx + r, cy + r), 90 + ang, 360 - 2 * ang, true);
+            p.lineTo(cx, tip);
+            p.close();
+            fill.setShader(new RadialGradient(cx - r * 0.35f, cy - r * 0.45f, r * 1.5f, new int[]{0xFFA5F0DD, MINT, 0xFF1D7F70}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
             fill.setShadowLayer(up(3), 0, up(1.5f), 0x66000000);
-            c.drawCircle(cx, cy, r, fill);
-            fill.clearShadowLayer();
-            fill.setShader(new RadialGradient(cx - r * 0.25f, cy - r * 0.55f, r * 0.75f, new int[]{0x80FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
-            c.save(); c.scale(1f, 0.55f, cx - r * 0.25f, cy - r * 0.55f); c.drawCircle(cx - r * 0.25f, cy - r * 0.55f, r * 0.75f, fill); c.restore();
-            fill.setShader(null);
+            c.drawPath(p, fill);
+            fill.clearShadowLayer(); fill.setShader(null);
+            // Glanz oben
+            fill.setColor(0x47FFFFFF);
+            c.drawOval(new RectF(cx - r * 0.75f, cy - r * 0.82f, cx + r * 0.2f, cy - r * 0.4f), fill);
+            // helle Glaskante
             Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
-            st.setStyle(Paint.Style.STROKE); st.setStrokeWidth(up(2.6f)); st.setColor(0x8CFFFFFF);
-            c.drawCircle(cx, cy, r - up(1.3f), st);
+            st.setStyle(Paint.Style.STROKE); st.setStrokeWidth(up(2.2f)); st.setStrokeJoin(Paint.Join.ROUND); st.setColor(0xB3FFFFFF);
+            c.drawPath(p, st);
             boolean has = !bag.isEmpty();
             // Vorschlag 3: dunkle Schrift mit Mint-Neonschein, Zahl füllt die Nadel
             int glow = 0xFFA0FFEB;
@@ -733,7 +722,7 @@ public class BubbleService extends Service {
             Path clip = new Path();
             clip.addRoundRect(new RectF(0, 0, w, h), rad, rad, Path.Direction.CW);
             c.save(); c.clipPath(clip);
-            bg.setColor(SHIELD); c.drawRect(0, 0, w, h, bg);
+            bg.setColor(FROST); c.drawRect(0, 0, w, h, bg);
             float by = h - us(2.4f);   // Fortschritt liegt knapp über der Glaskante
             bg.setColor(0x26FFFFFF); c.drawRect(0, by - us(2), w, by, bg);
             bg.setColor(MINT); c.drawRect(0, by - us(2), w * frac(), by, bg);
@@ -785,7 +774,7 @@ public class BubbleService extends Service {
         PillView(Context c, boolean name) { super(c); this.name = name; }
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), r = h / 2f, bw = us(2.4f);
-            bg.setStyle(Paint.Style.FILL); bg.setColor(SHIELD);
+            bg.setStyle(Paint.Style.FILL); bg.setColor(FROST);
             c.drawRoundRect(new RectF(0, 0, w, h), r, r, bg);
             bg.setStyle(Paint.Style.STROKE); bg.setStrokeWidth(bw); bg.setColor(GLASS);
             c.drawRoundRect(new RectF(bw / 2f, bw / 2f, w - bw / 2f, h - bw / 2f), r - bw / 2f, r - bw / 2f, bg);
