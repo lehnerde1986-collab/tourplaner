@@ -554,6 +554,7 @@ public class BubbleService extends Service {
     void expand() {
         if (root == null || expanded || (!hasCustomer() && !confirming)) return;
         expanded = true;
+        setTexts();   // immer den aktuellen Stopp und die passenden Knöpfe zeigen
         int pinC = pinCy();
         shift = Math.max(0, ui(PANEL_H) / 2 - pinC);
         FrameLayout.LayoutParams kl = (FrameLayout.LayoutParams) knob.getLayoutParams();
@@ -871,7 +872,7 @@ public class BubbleService extends Service {
     }
 
     void startUndo() {
-        undoLeft = 10;
+        undoLeft = 3;
         undoInfo.setText(undoLast ? "✓ Letzter Stopp" : "✓ Geliefert");
         bUndo.setText("Rückgängig · " + undoLeft);
         showButtons();
@@ -894,8 +895,19 @@ public class BubbleService extends Service {
         if (!finished) { showButtons(); return; }
         if (undoLast) { undoLast = false; backToApp(); return; }
         applyNext();
+        // nächster Stopp gleich nebenan (gleiches Haus / unter 60 m): Feld bleibt offen und zeigt sofort den neuen Stopp,
+        // damit die Knöpfe nie im alten Zustand hängen bleiben
+        if (nearDest() && hasCustomer()) { setTexts(); showButtons(); relayout(); return; }
         collapse(true);
         h.postDelayed(() -> { if (!expanded) { setTexts(); showButtons(); relayout(); } }, 320);
+    }
+
+    boolean nearDest() {
+        android.location.Location l = lastLoc;
+        if (l == null || Double.isNaN(dLat) || Double.isNaN(dLng)) return false;
+        float[] r = new float[1];
+        android.location.Location.distanceBetween(l.getLatitude(), l.getLongitude(), dLat, dLng, r);
+        return r[0] <= 60;
     }
 
     void undo() {

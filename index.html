@@ -1590,7 +1590,7 @@ window.tpBubbleDeliver=()=>{if(!running())return{ok:0};const k=S.navIdx,s=S.stop
  if(!s.done){s.done=true;s.doneAt=nowMin();S.last=k}focusIdx=null;selIdx=null;
  const n=curIdx();S.navIdx=n??null;save();try{render();lineSoon()}catch(e){}
  if(n==null){fetchEarn();return{ok:1,k,last:1}}return{ok:1,k,n,q:navInfo(n)}};
-// „Rückgängig“ (10 Sekunden): Haken wieder weg, zurück zum alten Stopp
+// „Rückgängig“ (3 Sekunden): Haken wieder weg, zurück zum alten Stopp
 window.tpBubbleUndo=k=>{const s=S.stops[k];if(!s)return{ok:0};s.done=false;delete s.doneAt;if(S.last===k)S.last=null;S.navIdx=k;save();
  try{render();lineSoon()}catch(e){}return{ok:1,q:navInfo(k)}};
 // „Ziel setzen“: aktueller Standort (an der Haustür) wird die gemerkte Position dieses Stopps
