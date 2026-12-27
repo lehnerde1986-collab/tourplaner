@@ -173,7 +173,8 @@ public class BubbleService extends Service {
 
     static final float PIN_W = 72f;                    // Breite der Nadel
     static final float PIN_H = 36f + 72f * 0.7071f;    // Kreis + Spitze
-    static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 4.8f;
+    static final float SHIELD_W = 66f, SHIELD_H = 39f, SHIELD_GAP = 4.8f, PILL_H = 19.5f, PILL_GAP = 2.7f;
+    PillView pillName, pillTown;
     // Schild in Größe 4 (1,45), Nadel etwas kleiner (1,45 × 0,85) – bezogen auf die Feld-Einheit (1,15)
     static final float KS = 1.45f / 1.15f, KP = 1.45f * 0.85f / 1.15f;
     float up(float v) { return uu(v) * KP; }
@@ -240,6 +241,14 @@ public class BubbleService extends Service {
         slp.topMargin = Math.round(us(SHIELD_GAP));
         shield.setElevation(uu(3));
         knob.addView(shield, slp);
+        // darunter zwei Pillen: Nachname und Ort des Stopps, zu dem du gerade fährst
+        pillName = new PillView(this, true); pillTown = new PillView(this, false);
+        for (PillView pv : new PillView[]{pillName, pillTown}) {
+            LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(Math.round(us(SHIELD_W)), Math.round(us(PILL_H)));
+            q.topMargin = Math.round(us(PILL_GAP));
+            pv.setElevation(uu(3));
+            knob.addView(pv, q);
+        }
         root.addView(knob, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
         knob.setContentDescription("Zurück zur Liefer-App");
@@ -422,6 +431,7 @@ public class BubbleService extends Service {
         if (pin == null) return;
         pin.invalidate();
         shield.invalidate();
+        updatePills();
         pName.setText(cName.isEmpty() ? cStreet : cName);
         pStreet.setText(cName.isEmpty() ? "" : cStreet);
         pStreet.setVisibility(cName.isEmpty() || cStreet.isEmpty() ? View.GONE : View.VISIBLE);
@@ -458,7 +468,7 @@ public class BubbleService extends Service {
         DisplayMetrics m = getResources().getDisplayMetrics();
         // links mit dem Randabstand der km/h-Anzeige; Nadel + Schild senkrecht mittig auf dem Bildschirm
         lp.x = Math.max(0, Math.round(shortSide() * 0.03f - uu(PAD_L)));
-        float body = up(PIN_H) + us(SHIELD_GAP + SHIELD_H);
+        float body = up(PIN_H) + us(SHIELD_GAP + SHIELD_H) + (pillsShown() ? 2 * us(PILL_GAP + PILL_H) : 0);
         int hh = Math.round(uu(PAD_T + PAD_B) + body);
         baseY = Math.max(0, Math.min(m.heightPixels - hh, Math.round(m.heightPixels * 0.5f - body / 2f - uu(PAD_T))));
         lp.y = baseY - (expanded ? shift : 0);
@@ -700,6 +710,55 @@ public class BubbleService extends Service {
         }
     }
 
+    // Nachname: letztes Wort des Namens („Familie Kemmler“ → „Kemmler“); ohne Namen die Straße
+    String surname() {
+        String n = cName == null ? "" : cName.trim();
+        if (n.isEmpty()) return cStreet == null ? "" : cStreet.trim();
+        n = n.replaceAll("(?i)^(familie|fam\\.|herr|frau|hr\\.|fr\\.)\\s+", "");
+        if (n.contains(",")) return n.substring(0, n.indexOf(',')).trim();   // „Kemmler, Max“
+        String[] w = n.split("\\s+");
+        return w[w.length - 1];
+    }
+    // Ort ohne Postleitzahl
+    String town() { return (cCity == null ? "" : cCity).replaceAll("^\\s*\\d{4,5}\\s*", "").trim(); }
+    boolean pillsShown() { return hasCustomer() && (!surname().isEmpty() || !town().isEmpty()); }
+    void updatePills() {
+        if (pillName == null) return;
+        boolean on = pillsShown();
+        pillName.setVisibility(on && !surname().isEmpty() ? View.VISIBLE : View.GONE);
+        pillTown.setVisibility(on && !town().isEmpty() ? View.VISIBLE : View.GONE);
+        pillName.invalidate(); pillTown.invalidate();
+    }
+
+    // Pille im Stil des Schilds (Glaskante), mit Symbol links
+    class PillView extends View {
+        final boolean name; final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        PillView(Context c, boolean name) { super(c); this.name = name; }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), r = h / 2f, bw = us(2.4f);
+            bg.setStyle(Paint.Style.FILL); bg.setColor(SHIELD);
+            c.drawRoundRect(new RectF(0, 0, w, h), r, r, bg);
+            bg.setStyle(Paint.Style.STROKE); bg.setStrokeWidth(bw); bg.setColor(GLASS);
+            c.drawRoundRect(new RectF(bw / 2f, bw / 2f, w - bw / 2f, h - bw / 2f), r - bw / 2f, r - bw / 2f, bg);
+            // Symbol
+            float ix = us(4.2f) + us(4f), iy = h / 2f, s = us(3.9f);
+            bg.setStyle(Paint.Style.FILL); bg.setColor(MINT);
+            if (name) { c.drawCircle(ix, iy - s * 0.45f, s * 0.55f, bg); c.drawRoundRect(new RectF(ix - s, iy + s * 0.2f, ix + s, iy + s * 1.15f), s, s, bg); }
+            else { Path p = new Path(); p.addCircle(ix, iy - s * 0.35f, s * 0.85f, Path.Direction.CW); c.drawPath(p, bg);
+                Path t = new Path(); t.moveTo(ix - s * 0.75f, iy); t.lineTo(ix + s * 0.75f, iy); t.lineTo(ix, iy + s * 1.2f); t.close(); c.drawPath(t, bg);
+                bg.setColor(SHIELD); c.drawCircle(ix, iy - s * 0.35f, s * 0.34f, bg); }
+            // Text, wird bei Bedarf kleiner, damit nichts abgeschnitten wird
+            String txt = name ? surname() : town();
+            Paint tp = textPaint(name ? fBold : fMed, (name ? 9.0f : 8.2f) * KS, WHITE);
+            tp.setTextAlign(Paint.Align.LEFT);
+            float x0 = ix + s + us(2.6f), maxW = w - x0 - us(4.5f), tw = tp.measureText(txt);
+            if (tw > maxW && tw > 0) tp.setTextSize(Math.max(tp.getTextSize() * maxW / tw, uu(5f) * KS));
+            String out = txt; while (tp.measureText(out) > maxW && out.length() > 2) out = out.substring(0, out.length() - 2) + "…";
+            Paint.FontMetrics fm = tp.getFontMetrics();
+            c.drawText(out, x0, iy - (fm.ascent + fm.descent) / 2f, tp);
+        }
+    }
+
     // weißer Kreis mit der Tütenzahl im ausgerollten Feld
     class BadgeView extends View {
         final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -759,7 +818,7 @@ public class BubbleService extends Service {
                 takeNext();
                 // Pin und Schild zeigen schon den nächsten Stopp, das Feld noch den gerade gelieferten
                 bag = nBag; rest = nRest; total = nTotal; eta = nEta; dLat = nLat; dLng = nLng;
-                pin.invalidate(); shield.invalidate();
+                pin.invalidate(); shield.invalidate(); updatePills();
                 navTo(j.optString("q", ""));
             }
             startUndo();
