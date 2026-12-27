@@ -40,15 +40,6 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Schwebender Zurueck-Knopf zur Liefer-App waehrend der Navigation"/>
         </service>
-        <service
-            android:name=".MapsListener"
-            android:label="Tourplaner – Fortschritt bis zum nächsten Stopp"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService"/>
-            </intent-filter>
-        </service>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="de.lehner.tourplaner.files"

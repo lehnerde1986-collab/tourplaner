@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
         try { stopService(new Intent(this, BubbleService.class)); } catch (Exception ignored) {}
     }
 
-    @Override protected void onResume() { super.onResume(); web.onResume(); stopBubble(); askMapsAccess(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); stopBubble(); }
 
     boolean mapsAccess() {
         String v = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
