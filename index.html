@@ -1582,16 +1582,24 @@ function navInfo(k){const z=S.stops[k];if(!APP||!z)return '';
   if(typeof APP.setExact==='function')APP.setExact(!!(z.lat!=null&&z.geo!=='approx'&&z.geo!=='fail'));
   if(typeof APP.setCustomer==='function')APP.setCustomer(z.name||'',z.street||'',[z.zip,z.city].filter(Boolean).join(' '),z.note||'',z.bags!=null?String(z.bags):'');
   if(typeof APP.setFixed==='function')APP.setFixed(!!FX[akey(z.street,z.zip,z.city)]);
+  // mehrere offene Stopps an genau derselben Adresse: zusammen anzeigen (neue App-Version)
+  if(typeof APP.setGroup==='function'){const g=sameAddr(k);
+   APP.setGroup(g.length>1?JSON.stringify(g.map(i=>{const x=S.stops[i];return{k:i,name:x.name||'',bags:x.bags!=null?String(x.bags):'',note:x.note||'',pos:String(P.pos[i]||'')}})):'')}
   if(typeof APP.setEta==='function'){const e=P.lastEta??P.lastEnd;APP.setEta(e!=null?fmtT(e).replace(/^0(?=\d:)/,''):'')}
  }catch(err){}
  return z.lat!=null&&z.geo!=='fail'?(+z.lat).toFixed(6)+','+(+z.lng).toFixed(6):addr(z)}
+// offene Stopps mit genau derselben Adresse wie Stopp k (k zuerst, dann in Tour-Reihenfolge)
+function sameAddr(k){const z=S.stops[k];if(!z)return[k];const a=akey(z.street,z.zip,z.city);
+ const o=S.seq.filter(i=>i!==k&&S.stops[i]&&!S.stops[i].done&&akey(S.stops[i].street,S.stops[i].zip,S.stops[i].city)===a);return[k,...o]}
 // „Geliefert“ im ausgerollten Feld: Stopp abhaken, nächsten Stopp als Ziel zurückgeben (Google Maps navigiert direkt weiter)
-window.tpBubbleDeliver=()=>{if(!running())return{ok:0};const k=S.navIdx,s=S.stops[k];if(k==null||!s)return{ok:0};
- if(!s.done){s.done=true;s.doneAt=nowMin();S.last=k}focusIdx=null;selIdx=null;
+window.tpBubbleDeliver=all=>{if(!running())return{ok:0};const k=S.navIdx,s=S.stops[k];if(k==null||!s)return{ok:0};
+ const ks=all?sameAddr(k):[k];
+ ks.forEach(i=>{const x=S.stops[i];if(x&&!x.done){x.done=true;x.doneAt=nowMin();S.last=i}});focusIdx=null;selIdx=null;
  const n=curIdx();S.navIdx=n??null;save();try{render();lineSoon()}catch(e){}
- if(n==null){fetchEarn();return{ok:1,k,last:1}}return{ok:1,k,n,q:navInfo(n)}};
+ if(n==null){fetchEarn();return{ok:1,k,ks,last:1}}return{ok:1,k,ks,n,q:navInfo(n)}};
 // „Rückgängig“ (3 Sekunden): Haken wieder weg, zurück zum alten Stopp
-window.tpBubbleUndo=k=>{const s=S.stops[k];if(!s)return{ok:0};s.done=false;delete s.doneAt;if(S.last===k)S.last=null;S.navIdx=k;save();
+window.tpBubbleUndo=(k,ks)=>{const s=S.stops[k];if(!s)return{ok:0};
+ (Array.isArray(ks)&&ks.length?ks:[k]).forEach(i=>{const x=S.stops[i];if(x){x.done=false;delete x.doneAt;if(S.last===i)S.last=null}});S.navIdx=k;save();
  try{render();lineSoon()}catch(e){}return{ok:1,q:navInfo(k)}};
 // „Ziel setzen“: aktueller Standort (an der Haustür) wird die gemerkte Position dieses Stopps
 window.tpBubbleFix=(lat,lng)=>{const k=S.navIdx,s=S.stops[k];if(k==null||!s)return{ok:0};s.lat=lat;s.lng=lng;s.geo='manual';pinFix(s);save();
