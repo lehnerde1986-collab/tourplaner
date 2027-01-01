@@ -1383,11 +1383,14 @@ async function readXls(buf){
 /* Ausfahrliste der Bäckerei (Pos · Kunde · Straße · Ort, darunter Artikelzeilen und „Liefernotiz:“) */
 function ausfahrliste(lines){
  let sx=null,started=false,cur=null;const out=[['ID','Name','Straße','PLZ','Ort','Notiz']];
- for(const l of lines){
+ for(let l of lines){
   const txt=l.map(c=>c.s).join(' ').trim();if(!txt)continue;
   if(/^Pos\b/i.test(l[0].s.trim())&&/Kunde/i.test(txt)&&/Stra(ß|ss)e/i.test(txt)){const st=l.find(c=>/^Stra(ß|ss)e/i.test(c.s.trim()));if(st)sx=st.x;started=true;continue}
   if(!started||/^(Auslieferungsliste|Tour:|Powered by)/i.test(txt))continue;
   if(/^Liefernotiz:/i.test(txt)){if(cur)cur[5]=(cur[5]?cur[5]+' ':'')+txt.replace(/^Liefernotiz:\s*/i,'').trim();continue}
+  // lange Straße: PLZ und Ort können mit der Straße in einer Zelle zusammenkleben → wieder trennen
+  if(/^\d+$/.test(l[0].s.trim())&&!l.some(c=>/^\d{5}\s+\S/.test(c.s.trim())))
+   l=l.flatMap(c=>{const m=c.s.trim().match(/^(.*\D)\s*(\d{5}\s+[A-Za-zÄÖÜäöüß].*)$/);return m?[{...c,s:m[1]},{x:c.x2,x2:c.x2,s:m[2]}]:[c]});
   const oc=l.find(c=>/^\d{5}\s+\S/.test(c.s.trim()));
   if(/^\d+$/.test(l[0].s.trim())&&oc&&l.length>=3){
    const mid=l.slice(1).filter(c=>c!==oc),x=sx==null?240:sx;
