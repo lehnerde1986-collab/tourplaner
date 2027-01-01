@@ -57,7 +57,7 @@ public class BubbleService extends Service {
     WindowManager.LayoutParams lp;
 
     String bag = "", rest = "", total = "", eta = "";
-    String cName = "", cStreet = "", cCity = "", cNote = "", cBags = "";
+    String cName = "", cStreet = "", cCity = "", cNote = "", cBags = "", cGroup = "";
     boolean cFixed = false;
     android.location.Location lastLoc;
     final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -234,7 +234,7 @@ public class BubbleService extends Service {
         if (intent != null) {
             bag = ex(intent, "bag", bag); rest = ex(intent, "rest", rest); total = ex(intent, "total", total); eta = ex(intent, "eta", eta);
             cName = ex(intent, "cName", cName); cStreet = ex(intent, "cStreet", cStreet); cCity = ex(intent, "cCity", cCity);
-            cNote = ex(intent, "cNote", cNote); cBags = ex(intent, "cBags", cBags);
+            cNote = ex(intent, "cNote", cNote); cBags = ex(intent, "cBags", cBags); cGroup = ex(intent, "cGroup", "");
             if (intent.hasExtra("cFixed")) cFixed = intent.getBooleanExtra("cFixed", false);
             endUndo(false);
             showRepin = false;
@@ -327,7 +327,74 @@ public class BubbleService extends Service {
     // Glaskante (Rahmen 6)
     static final int FROST = 0xD92A6670; // Mattglas (Look 3)
     static final int GLASS = 0x66FFFFFF, GLASS_IN = 0x33FFFFFF, GLASS_PIN = 0xAAFFFFFF;
-    static final float PANEL_H = 156f;
+    static final float PANEL_H = 156f, PANEL_H2 = 200f;
+    float pH() { return grp().length() > 1 ? PANEL_H2 : PANEL_H; }
+
+    // ---------- mehrere Stopps an derselben Adresse ----------
+    org.json.JSONArray grpCache; String grpSrc = null;
+    org.json.JSONArray grp() {
+        if (!cGroup.equals(grpSrc)) { grpSrc = cGroup; try { grpCache = cGroup.isEmpty() ? new org.json.JSONArray() : new org.json.JSONArray(cGroup); } catch (Exception e) { grpCache = new org.json.JSONArray(); } }
+        return grpCache;
+    }
+    boolean grouped() { return grp().length() > 1; }
+    static String surnameOf(String n) {
+        n = n == null ? "" : n.trim();
+        if (n.isEmpty()) return "";
+        n = n.replaceAll("(?i)^(familie|fam\\.|herr|frau|hr\\.|fr\\.)\\s+", "");
+        if (n.contains(",")) return n.substring(0, n.indexOf(',')).trim();
+        String[] w = n.split("\\s+");
+        return w[w.length - 1];
+    }
+    // gleicher Nachname → „Brunner“ (mit ×2), verschiedene → „Brunner + Maier“
+    String grpNames() {
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        org.json.JSONArray g = grp();
+        for (int i = 0; i < g.length(); i++) { String sn = surnameOf(g.optJSONObject(i).optString("name")); if (!sn.isEmpty()) set.add(sn); }
+        return String.join(" + ", set);
+    }
+    boolean grpSameName() {
+        java.util.HashSet<String> set = new java.util.HashSet<>();
+        org.json.JSONArray g = grp();
+        for (int i = 0; i < g.length(); i++) set.add(surnameOf(g.optJSONObject(i).optString("name")).toLowerCase());
+        return set.size() == 1;
+    }
+    LinearLayout pGrp;
+    final java.util.ArrayList<TextView> grpTexts = new java.util.ArrayList<>();
+    void buildGroup() {
+        pGrp.removeAllViews();
+        for (TextView t : grpTexts) base.remove(t);
+        grpTexts.clear();
+        org.json.JSONArray g = grp();
+        for (int i = 0; i < g.length(); i++) {
+            org.json.JSONObject o = g.optJSONObject(i);
+            if (i > 0) {
+                View sep = new View(this); sep.setBackgroundColor(0x33FFFFFF);
+                LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, ui(0.6f)));
+                sl.topMargin = ui(4.5f); sl.bottomMargin = ui(4.5f);
+                pGrp.addView(sep, sl);
+            }
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
+            String bags = o.optString("bags", "");
+            if (!bags.isEmpty()) {
+                BadgeView b = new BadgeView(this, bags);
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ui(30f), ui(30f)); bl.rightMargin = ui(7.9f);
+                row.addView(b, bl);
+            }
+            LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
+            TextView nm = tv(13.2f, WHITE, fBold); nm.setMaxLines(1); nm.setEllipsize(TextUtils.TruncateAt.END);
+            nm.setText(o.optString("name", ""));
+            String pos = o.optString("pos", ""), note = o.optString("note", "").trim();
+            TextView mi = tv(9.3f, 0xDDFFFFFF, fMed); mi.setMaxLines(2); mi.setEllipsize(TextUtils.TruncateAt.END);
+            mi.setText((pos.isEmpty() ? "" : "Stopp " + pos) + (note.isEmpty() ? "" : (pos.isEmpty() ? "" : " · ") + note));
+            mi.setPadding(0, ui(1.5f), 0, 0);
+            col.addView(nm); if (mi.getText().length() > 0) col.addView(mi);
+            row.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            pGrp.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            grpTexts.add(nm); grpTexts.add(mi);
+        }
+    }
+    String doneLabel() { int n = grp().length(); return n > 2 ? "Alle " + n + " geliefert" : n == 2 ? "Beide geliefert" : "Geliefert"; }
     static final float PAD_L = 9f, PAD_T = 14f, PAD_R = 9f, PAD_B = 18f; // Platz fürs Hüpfen
 
     Typeface fBold, fMed, fReg;
@@ -367,7 +434,7 @@ public class BubbleService extends Service {
         root.setClipChildren(false);
 
         buildPanel();
-        root.addView(panel, new FrameLayout.LayoutParams(panelWidth(), ui(PANEL_H)));
+        root.addView(panel, new FrameLayout.LayoutParams(panelWidth(), ui(pH())));
         panel.setVisibility(View.GONE);
 
         knob = new LinearLayout(this);
@@ -448,6 +515,8 @@ public class BubbleService extends Service {
         col.addView(pName); col.addView(pStreet);
         pRow.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         panel.addView(pRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        pGrp = new LinearLayout(this); pGrp.setOrientation(LinearLayout.VERTICAL); pGrp.setVisibility(View.GONE);
+        panel.addView(pGrp, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         pCity = tv(10.2f, 0xBFFFFFFF, fReg);
         pCity.setMaxLines(1); pCity.setEllipsize(TextUtils.TruncateAt.END);
@@ -587,15 +656,28 @@ public class BubbleService extends Service {
         badge.invalidate();
         // Ort steht bündig unter der Straße (rechts vom Tüten-Kreis)
         pCity.setPadding(hasBags ? ui(35.4f + 7.9f) : 0, 0, 0, 0);
+        boolean g = grouped();
+        if (g) {
+            buildGroup();
+            pCity.setText(cStreet + (cCity.isEmpty() ? "" : ", " + cCity.replaceAll("^\\s*\\d{4,5}\\s*", "")));
+            pCity.setTextColor(WHITE); pCity.setVisibility(View.VISIBLE); pCity.setPadding(0, 0, 0, 0);
+            pNoteBox.setVisibility(View.GONE);
+        } else pCity.setTextColor(0xBFFFFFFF);
+        pRow.setVisibility(g ? View.GONE : View.VISIBLE);
+        pGrp.setVisibility(g ? View.VISIBLE : View.GONE);
+        bDone.setText("✓  " + doneLabel());
+        try { FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) panel.getLayoutParams(); if (pl.height != ui(pH())) { pl.height = ui(pH()); panel.setLayoutParams(pl); } } catch (Exception ignored) {}
         showButtons();
         fitPanel();
     }
 
     // Schrift im Feld so weit verkleinern, dass alles sicher hineinpasst (nichts verschwindet hinter dem Rand)
     void fitPanel() {
-        TextView[] all = {pName, pStreet, pCity, pNote};
+        java.util.ArrayList<TextView> al = new java.util.ArrayList<>(java.util.Arrays.asList(pName, pStreet, pCity, pNote));
+        if (grouped()) al.addAll(grpTexts);
+        TextView[] all = al.toArray(new TextView[0]);
         for (TextView v : all) { Float s = base.get(v); if (s == null) { s = v.getTextSize(); base.put(v, s); } v.setTextSize(TypedValue.COMPLEX_UNIT_PX, s); }
-        int w = panelWidth(), h = ui(PANEL_H);
+        int w = panelWidth(), h = ui(pH());
         for (int i = 0; i < 8; i++) {
             panel.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             int need = panel.getMeasuredHeight();
@@ -699,15 +781,15 @@ public class BubbleService extends Service {
         expanded = true;
         setTexts();   // immer den aktuellen Stopp und die passenden Knöpfe zeigen
         int pinC = pinCy();
-        shift = Math.max(0, ui(PANEL_H) / 2 - pinC);
+        shift = Math.max(0, ui(pH()) / 2 - pinC);
         FrameLayout.LayoutParams kl = (FrameLayout.LayoutParams) knob.getLayoutParams();
         kl.topMargin = shift;
         FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) panel.getLayoutParams();
         pl.leftMargin = pinCx();
-        pl.topMargin = shift + pinC - ui(PANEL_H) / 2;
+        pl.topMargin = shift + pinC - ui(pH()) / 2;
         pl.width = panelWidth();
         fitPanel();
-        panel.setClipBounds(new Rect(0, 0, 1, ui(PANEL_H)));
+        panel.setClipBounds(new Rect(0, 0, 1, ui(pH())));
         panel.setVisibility(View.VISIBLE);
         relayout();
         if (roll != null) roll.cancel();
@@ -717,7 +799,7 @@ public class BubbleService extends Service {
         roll.addUpdateListener(a -> {
             float f = (float) a.getAnimatedValue();
             int w = Math.max(1, Math.round(pl.width * f));
-            panel.setClipBounds(new Rect(0, 0, w, ui(PANEL_H)));
+            panel.setClipBounds(new Rect(0, 0, w, ui(pH())));
         });
         roll.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) { panel.setClipBounds(null); }
@@ -739,7 +821,7 @@ public class BubbleService extends Service {
         int w0 = panel.getWidth();
         roll = ValueAnimator.ofFloat(1f, 0f);
         roll.setDuration(260);
-        roll.addUpdateListener(a -> panel.setClipBounds(new Rect(0, 0, Math.max(1, Math.round(w0 * (float) a.getAnimatedValue())), ui(PANEL_H))));
+        roll.addUpdateListener(a -> panel.setClipBounds(new Rect(0, 0, Math.max(1, Math.round(w0 * (float) a.getAnimatedValue())), ui(pH()))));
         roll.addListener(new android.animation.AnimatorListenerAdapter() {
             boolean cancelled = false;
             @Override public void onAnimationCancel(android.animation.Animator a) { cancelled = true; }
@@ -949,29 +1031,48 @@ public class BubbleService extends Service {
             float iy = h / 2f, s = us(3.9f), gap = us(2.6f);
             Paint tp = textPaint(fBold, 9.0f * KS, cText());
             tp.setTextAlign(Paint.Align.LEFT);
-            String out = fit(tp, surname(), w - 2 * side - 2 * s - gap);
-            float total = 2 * s + gap + tp.measureText(out), start = Math.max(side, (w - total) / 2f);
+            // mehrere Stopps an derselben Adresse: „Brunner ×2“ bzw. „Brunner + Maier“
+            boolean g = grouped(), chip = g && grpSameName();
+            String nm = g ? (chip ? surnameOf(grp().optJSONObject(0).optString("name")) : grpNames()) : surname();
+            if (nm.isEmpty()) nm = surname();
+            String ct = "×" + grp().length();
+            Paint cp = textPaint(fBold, 6.4f * KS, night ? 0xFF202124 : WHITE);
+            cp.setTextAlign(Paint.Align.CENTER);
+            float cw = chip ? cp.measureText(ct) + us(4.2f) : 0, cg = chip ? us(2.2f) : 0;
+            String out = fit(tp, nm, w - 2 * side - 2 * s - gap - cw - cg);
+            float total = 2 * s + gap + tp.measureText(out) + cg + cw, start = Math.max(side, (w - total) / 2f);
             float ix = start + s, x0 = start + 2 * s + gap;
             bg.setColor(cAcc());
             c.drawCircle(ix, iy - s * 0.45f, s * 0.55f, bg); c.drawRoundRect(new RectF(ix - s, iy + s * 0.2f, ix + s, iy + s * 1.15f), s, s, bg);
             Paint.FontMetrics fm = tp.getFontMetrics();
             c.drawText(out, x0, iy - (fm.ascent + fm.descent) / 2f, tp);
+            if (chip) {
+                float cx0 = x0 + tp.measureText(out) + cg, chh = us(9.5f);
+                c.drawRoundRect(new RectF(cx0, iy - chh / 2, cx0 + cw, iy + chh / 2), chh / 2, chh / 2, bg);
+                Paint.FontMetrics f2 = cp.getFontMetrics();
+                c.drawText(ct, cx0 + cw / 2, iy - (f2.ascent + f2.descent) / 2f, cp);
+            }
         }
     }
 
     // weißer Kreis mit der Tütenzahl im ausgerollten Feld
     class BadgeView extends View {
         final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        String txt = null;
         BadgeView(Context c) { super(c); }
+        BadgeView(Context c, String t) { super(c); txt = t; }
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), cx = w / 2f;
             bg.setColor(WHITE);
             c.drawCircle(cx, cx, cx, bg);
             Paint num = textPaint(fBold, 16.4f, PANEL), lab = textPaint(fBold, 5.2f, PANEL);
             lab.setLetterSpacing(0.12f);
-            boolean one = "1".equals(cBags.trim());
-            drawFit(c, cBags, cx, cx + uu(3.5f), num, w * 0.8f);
-            drawFit(c, one ? "TÜTE" : "TÜTEN", cx, cx + uu(10), lab, w * 0.8f);
+            String b = txt != null ? txt : cBags;
+            float k = w / Math.max(1f, ui(35.4f));
+            num.setTextSize(num.getTextSize() * k); lab.setTextSize(lab.getTextSize() * k);
+            boolean one = "1".equals(b.trim());
+            drawFit(c, b, cx, cx + uu(3.5f) * k, num, w * 0.8f);
+            drawFit(c, one ? "TÜTE" : "TÜTEN", cx, cx + uu(10) * k, lab, w * 0.8f);
         }
     }
 
@@ -988,8 +1089,9 @@ public class BubbleService extends Service {
 
     // ---------- Geliefert → sofort weiter zum nächsten Stopp ----------
     int undoK = -1, undoLeft = 0;
+    String undoKs = "[]", undoLabel = "Geliefert";
     boolean undoLast = false, pinMsg = false;
-    String nBag, nRest, nTotal, nEta, nName, nStreet, nCity, nNote, nBags;
+    String nBag, nRest, nTotal, nEta, nName, nStreet, nCity, nNote, nBags, nGroup = "";
     boolean nFixed;
     double nLat, nLng;
     Runnable tick;
@@ -1007,12 +1109,16 @@ public class BubbleService extends Service {
         try { bDone.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Exception ignored) {}
         final boolean[] answered = {false};
         Runnable fallback = () -> { if (!answered[0]) { answered[0] = true; busy = false; deliverViaApp(); } };
-        boolean sent = MainActivity.runJs("JSON.stringify(window.tpBubbleDeliver?tpBubbleDeliver():{ok:0})", r -> {
+        final boolean all = grouped();
+        boolean sent = MainActivity.runJs("JSON.stringify(window.tpBubbleDeliver?tpBubbleDeliver(" + (all ? 1 : 0) + "):{ok:0})", r -> {
             if (answered[0]) return;
             answered[0] = true; busy = false;
             org.json.JSONObject j = r == null ? null : parse(r);
             if (j == null || j.optInt("ok") != 1) { deliverViaApp(); return; }
             undoK = j.optInt("k", -1);
+            org.json.JSONArray ks = j.optJSONArray("ks");
+            undoKs = ks != null ? ks.toString() : "[" + undoK + "]";
+            undoLabel = all ? doneLabel() : "Geliefert";
             undoLast = j.optInt("last") == 1;
             if (!undoLast) {
                 takeNext();
@@ -1030,13 +1136,13 @@ public class BubbleService extends Service {
     // die Liefer-App hat die Infos zum nächsten Stopp gerade gesetzt
     void takeNext() {
         nBag = MainActivity.infoBag; nRest = MainActivity.infoRest; nTotal = MainActivity.infoTotal; nEta = MainActivity.infoEta;
-        nName = MainActivity.infoName; nStreet = MainActivity.infoStreet; nCity = MainActivity.infoCity; nNote = MainActivity.infoNote; nBags = MainActivity.infoBags;
+        nName = MainActivity.infoName; nStreet = MainActivity.infoStreet; nCity = MainActivity.infoCity; nNote = MainActivity.infoNote; nBags = MainActivity.infoBags; nGroup = MainActivity.infoGroup;
         nFixed = MainActivity.infoFixed; nLat = MainActivity.infoLat; nLng = MainActivity.infoLng;
     }
 
     void applyNext() {
         bag = nBag; rest = nRest; total = nTotal; eta = nEta; dLat = nLat; dLng = nLng;
-        cName = nName; cStreet = nStreet; cCity = nCity; cNote = nNote; cBags = nBags; cFixed = nFixed;
+        cName = nName; cStreet = nStreet; cCity = nCity; cNote = nNote; cBags = nBags; cFixed = nFixed; cGroup = nGroup == null ? "" : nGroup;
         if (ll == null) watchLocation();
     }
 
@@ -1053,7 +1159,7 @@ public class BubbleService extends Service {
 
     void startUndo() {
         undoLeft = 3;
-        undoInfo.setText(undoLast ? "✓ Letzter Stopp" : "✓ Geliefert");
+        undoInfo.setText(undoLast ? "✓ Letzter Stopp" : "✓ " + undoLabel);
         bUndo.setText("Rückgängig · " + undoLeft);
         showButtons();
         if (tick != null) h.removeCallbacks(tick);
@@ -1095,7 +1201,7 @@ public class BubbleService extends Service {
         int k = undoK;
         busy = true;
         if (tick != null) h.removeCallbacks(tick);
-        boolean sent = MainActivity.runJs("JSON.stringify(window.tpBubbleUndo?tpBubbleUndo(" + k + "):{ok:0})", r -> {
+        boolean sent = MainActivity.runJs("JSON.stringify(window.tpBubbleUndo?tpBubbleUndo(" + k + "," + undoKs + "):{ok:0})", r -> {
             busy = false;
             org.json.JSONObject j = r == null ? null : parse(r);
             undoK = -1; undoLast = false;

@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     static String infoBag = "", infoRest = "", infoTotal = "", infoEta = "";
     static double infoLat = Double.NaN, infoLng = Double.NaN;
     static boolean infoExact = false;
-    static String infoName = "", infoStreet = "", infoCity = "", infoNote = "", infoBags = "";
+    static String infoName = "", infoStreet = "", infoCity = "", infoNote = "", infoBags = "", infoGroup = "";
     static boolean infoFixed = false;
     static MainActivity inst;
     boolean pendingBubble = false;
@@ -192,6 +192,7 @@ public class MainActivity extends Activity {
         s.putExtra("cCity", infoCity);
         s.putExtra("cNote", infoNote);
         s.putExtra("cBags", infoBags);
+        s.putExtra("cGroup", infoGroup);
         s.putExtra("cFixed", infoFixed);
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
@@ -327,7 +328,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return BuildConfigVersion(); }
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(url)); }
         @JavascriptInterface public void saveFile(String name, String mime, String b64, String mode) { runOnUiThread(() -> MainActivity.this.saveFile(name, mime, b64, mode)); }
-        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; infoLat = Double.NaN; infoLng = Double.NaN; infoExact = false; infoName = ""; infoStreet = ""; infoCity = ""; infoNote = ""; infoBags = ""; infoFixed = false; }
+        @JavascriptInterface public void setInfo(String bag, String rest) { infoBag = bag == null ? "" : bag; infoRest = rest == null ? "" : rest; infoLat = Double.NaN; infoLng = Double.NaN; infoExact = false; infoName = ""; infoStreet = ""; infoCity = ""; infoNote = ""; infoBags = ""; infoFixed = false; infoGroup = ""; }
         @JavascriptInterface public void setInfo3(String bag, String rest, String total) { setInfo(bag, rest); infoTotal = total == null ? "" : total; }
         @JavascriptInterface public void setDest(double lat, double lng) { infoLat = lat; infoLng = lng; }
         @JavascriptInterface public void setExact(boolean e) { infoExact = e; }
@@ -351,6 +352,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return null; }
         }
         @JavascriptInterface public void setFixed(boolean f) { infoFixed = f; }
+        @JavascriptInterface public void setGroup(String g) { infoGroup = g == null ? "" : g; }
         @JavascriptInterface public void setEta(String e) { infoEta = e == null ? "" : e; }
         @JavascriptInterface public boolean overlayOk() { return Settings.canDrawOverlays(MainActivity.this); }
         @JavascriptInterface public void askOverlay() { runOnUiThread(() -> MainActivity.this.askOverlay(true)); }
