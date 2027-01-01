@@ -1398,8 +1398,20 @@ function ausfahrliste(lines){
    const st=mid.filter(c=>c.x>=x-5).map(c=>c.s.trim()).join(' ').replace(/\s+/g,' ').trim();
    const o=oc.s.trim();cur=[l[0].s.trim(),nm,st,o.slice(0,5),o.slice(5).trim(),''];out.push(cur)}
  }
- return started&&out.length>1?out:null;
+ if(!started||out.length<2)return null;
+ // Warnung statt still weglassen: fehlende Positionsnummern und Zeilen, die wie ein Kunde aussehen, aber nicht gelesen wurden
+ const got=new Set(out.slice(1).map(r=>+r[0])),max=Math.max(...got),miss=[];
+ for(const l of lines){const p=l[0]&&l[0].s.trim();if(!/^\d+$/.test(p)||got.has(+p)||l.length<2)continue;
+  const t=l.slice(1).map(c=>c.s.trim()).join(' ');if(/[A-Za-zÄÖÜäöüß]{2,}\s*,\s*[A-Za-zÄÖÜäöüß]/.test(t)){miss.push({p:+p,t});got.add(+p)}}
+ for(let i=1;i<max;i++)if(!got.has(i))miss.push({p:i,t:''});
+ miss.sort((a,b)=>a.p-b.p);
+ if(miss.length)setTimeout(()=>importWarn(miss),1200);
+ return out;
 }
+function importWarn(miss){const d=document.createElement('div');d.className='kmdlg';
+ const li=miss.map(m=>`<li><b>Position ${m.p}</b>${m.t?': '+esc(m.t):' – fehlt in der Liste'}</li>`).join('');
+ d.innerHTML=`<div class="kmbox" role="alertdialog" aria-modal="true"><b>⚠️ Achtung: ${miss.length===1?'ein Stopp wurde':miss.length+' Stopps wurden'} nicht eingelesen</b><p>Bitte prüfen und ${miss.length===1?'diesen Stopp':'diese Stopps'} von Hand anlegen, sonst fehlt ${miss.length===1?'er':'sie'} auf der Tour:</p><ul style="margin:6px 0 12px 18px;padding:0">${li}</ul><div class="row"><button class="btn dark" data-k="ok">Verstanden</button></div></div>`;
+ document.body.appendChild(d);d.onclick=e=>{if(e.target.dataset.k==='ok')d.remove()}}
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/';
 async function readPdf(buf){
  toast('Lese PDF …');
