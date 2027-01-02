@@ -906,12 +906,11 @@ public class BubbleService extends Service {
                 rg.setColor(cAcc()); c.drawPath(seg, rg);
             }
             Path p = drop(cx, cy, r, tipP);
-            fill.setShader(new RadialGradient(cx - r * 0.35f, cy - r * 0.45f, r * 1.5f, new int[]{0xFFA5F0DD, MINT, 0xFF1D7F70}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+            // einfarbig ohne Verlauf und ohne Glanz, damit „TÜTE“ und die Zahl gut lesbar sind
+            fill.setShader(null); fill.setColor(MINT);
             fill.setShadowLayer(up(2.5f), 0, up(1.2f), 0x55000000);
             c.drawPath(p, fill);
-            fill.clearShadowLayer(); fill.setShader(null);
-            fill.setColor(0x47FFFFFF);
-            c.drawOval(new RectF(cx - r * 0.75f, cy - r * 0.82f, cx + r * 0.2f, cy - r * 0.4f), fill);
+            fill.clearShadowLayer();
             Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
             st.setStyle(Paint.Style.STROKE); st.setStrokeWidth(up(2.0f)); st.setStrokeJoin(Paint.Join.ROUND); st.setColor(0xBFFFFFFF);
             c.drawPath(p, st);
